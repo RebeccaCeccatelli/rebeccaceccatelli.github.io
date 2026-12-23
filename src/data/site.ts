@@ -21,9 +21,8 @@ export const profile = {
 };
 
 export const sections = [
-  { href: "/work/", label: "Work", title: "Professional", blurb: "Data engineering, distributed systems and research — the CV, properly laid out." },
+  { href: "/work/", label: "Work", title: "Professional", blurb: "Data engineering, distributed systems and research, including Tonic, my thesis at the MIT Media Lab." },
   { href: "/music/", label: "Music", title: "Music", blurb: "Twenty years at the piano, a Master's in Performance, and recordings from the stage." },
-  { href: "/thesis/", label: "Thesis", title: "Tonic — the thesis", blurb: "Energy-Based Transformers that draft, score and refine music. MIT Media Lab × ETH Zürich." },
   { href: "/life/", label: "Life", title: "Life", blurb: "Passions, small stories and photos with the people who make it fun." },
   { href: "/curiosities/", label: "Curiosities", title: "Cabinet of Curiosities", blurb: "A running log of art, music, books and ideas I found worth passing on." },
 ] as const;
@@ -61,7 +60,7 @@ export const experience: Role[] = [
 export const research: Role[] = [
   {
     org: "MIT Media Lab", place: "Cambridge, USA", role: "Visiting Researcher · Master’s Thesis", when: "Feb — Oct 2026",
-    text: "Built Tonic, the first Energy-Based Transformer for symbolic music, supervised by Prof. Joseph Paradiso (MIT) and Prof. Roger Wattenhofer (ETH). It matched same-size autoregressive baselines and, in a blind listening study, was judged as musical as human-composed music. Funded by two merit-based scholarships.",
+    text: "Research stay for my master’s thesis, Tonic (see the featured project above), supervised by Prof. Joseph Paradiso (MIT) and Prof. Roger Wattenhofer (ETH). Funded by two merit-based scholarships.",
     tags: ["PyTorch", "EBMs", "Transformers"],
   },
   {
@@ -167,6 +166,13 @@ export const tonic = {
   title: "Tonic",
   subtitle: "Energy-Based Transformers for Symbolic Music Generation and Single- and Multi-Attribute Control",
   where: "Master’s thesis · MIT Media Lab × ETH Zürich · 2026",
+  // Featured project block on the Work page.
+  pitch: "The first Energy-Based Transformer for symbolic music: it drafts what comes next, scores how well it fits, and refines it.",
+  results: [
+    "Matched autoregressive baselines of the same size",
+    "Judged as musical as human-composed music in a blind listening study with 66 listeners",
+    "Can be steered toward louder, longer or higher notes",
+  ],
   people: [
     "Supervised by Prof. Dr. Roger Wattenhofer (ETH) and Prof. Joseph A. Paradiso (MIT)",
     "Advised by Lancelot Blanchard (MIT)",

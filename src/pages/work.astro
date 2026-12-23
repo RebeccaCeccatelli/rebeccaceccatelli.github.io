@@ -1,6 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { profile, experience, research, education, skills, credentials, languages, type Role } from "../data/site";
+import { profile, experience, research, education, skills, credentials, languages, tonic, type Role } from "../data/site";
 
 const groups: { id: string; title: string; items: Role[] }[] = [
   { id: "experience", title: "Experience", items: experience },
@@ -26,6 +26,25 @@ const groups: { id: string; title: string; items: Role[] }[] = [
       </div>
     </div>
   </header>
+
+  <section class="wrap featured" aria-labelledby="tonic-title">
+    <div class="card glass feat" data-reveal>
+      <div>
+        <p class="eyebrow">Featured project</p>
+        <h2 class="h1 ital" id="tonic-title">{tonic.title}</h2>
+        <p class="small muted">{tonic.where}</p>
+      </div>
+      <div>
+        <p class="pitch">{tonic.pitch}</p>
+        <ul class="results">{tonic.results.map((r) => <li>{r}</li>)}</ul>
+        <div class="btns">
+          <a class="btn" href="/thesis/">About the project <span class="arr">→</span></a>
+          <a class="btn ghost" href={tonic.links.find((l) => l.label === "Showcase")!.href} target="_blank" rel="noopener">Listen to the showcase</a>
+          <a class="btn ghost" href={tonic.links.find((l) => l.label === "Thesis (PDF)")!.href} target="_blank" rel="noopener">Thesis (PDF)</a>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <div class="wrap cv">
     <aside class="side">
@@ -90,6 +109,13 @@ const groups: { id: string; title: string; items: Role[] }[] = [
 </Base>
 
 <style>
+  .featured { margin-bottom: clamp(48px, 7vw, 80px); }
+  .feat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(20px, 4vw, 56px); padding: clamp(24px, 3.6vw, 44px); }
+  .feat .h1 { margin: 14px 0 10px; }
+  .pitch { font-size: 1.12rem; line-height: 1.55; color: var(--ink); }
+  .results { margin: 16px 0 24px; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); font-size: 0.97rem; }
+  .results li::marker { color: var(--caramel); }
+
   .cv { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: start; padding-bottom: 40px; }
   .sticky { position: sticky; top: 96px; padding: 24px; }
   dl { margin: 0; display: grid; gap: 18px; }
@@ -114,7 +140,7 @@ const groups: { id: string; title: string; items: Role[] }[] = [
   .creds td:last-child { text-align: right; padding-right: 0; }
 
   @media (max-width: 860px) {
-    .cv { grid-template-columns: 1fr; }
+    .cv, .feat { grid-template-columns: 1fr; }
     .sticky { position: static; }
     .toc { display: none; }
   }

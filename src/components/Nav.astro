@@ -1,7 +1,8 @@
 ---
 import { sections } from "../data/site";
 import Logo from "./Logo.astro";
-const path = Astro.url.pathname;
+// The thesis is a project page under Work.
+const path = Astro.url.pathname.replace(/^\/thesis\//, "/work/");
 ---
 
 <header class="nav-shell" transition:persist="nav">
@@ -22,7 +23,7 @@ const path = Astro.url.pathname;
 <script>
   // keep aria-current right while the nav persists across page transitions
   document.addEventListener("astro:page-load", () => {
-    const p = location.pathname;
+    const p = location.pathname.replace(/^\/thesis\//, "/work/");
     document.querySelectorAll<HTMLAnchorElement>("[data-nav]").forEach((a) => {
       if (p.startsWith(a.getAttribute("href")!)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
