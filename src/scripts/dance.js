@@ -119,7 +119,8 @@ function figure(g, j, d, u, now) {
 // ── notes ───────────────────────────────────────────────────────────────────
 const SCALE = [0, 2, 4, 7, 9]; // D major pentatonic, so nothing clashes
 
-export function startDance(root) {
+/** Given a visit ({ path, jumps }, from visit-dance.js) she dances that first, silently, then shows its print. */
+export function startDance(root, visit = null) {
   const $ = (name) => root.querySelector(`[data-${name}]`);
   const P = $("paint"), T = $("top"), p = P.getContext("2d"), c = T.getContext("2d");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -172,7 +173,7 @@ export function startDance(root) {
       dist = 0; lastN = now;
       const v = Math.min(1, 0.35 + d / 45), m = pitch(y);
       ring(m, v);
-      if (mode === "live") notes.push({ m, v, i: trail.length });
+      if (keeping()) notes.push({ m, v, i: trail.length });
       pearl(p, x, y, v, S);
       for (let k = 0; k < 5; k++) mote(x, y, 1.6);
     }
@@ -213,20 +214,42 @@ export function startDance(root) {
     J.forEach((v, i) => { const g = (POSE.rest[i] * R + POSE.arab[i] * A + POSE.leap[i] * up) / q; V[i] = (V[i] + (g - v) * 0.05) * 0.76; J[i] += V[i]; });
     D.tilt += (D.vx * 0.022 - D.tilt) * 0.12; D.fl += (sp - D.fl) * 0.08;
   }
+  // The cabriole, only in a visit's replay: plié, one leg held out in front while the other beats against it
+  // twice in the air, soft landing. It is laid over her steps (J, D) without changing them.
+  const AIR = 78; // steps, 1.3 s
+  const CABRIOLE = [ // when, lift, joints as in POSE
+    [0.15, 15, [44, -34, 34, -42, 8, 96, 84, -70, -60]],
+    [0.33, -46, [78, 84, 6, 0, -6, 128, 140, -118, -128]],
+    [0.45, -74, [84, 88, 71, 76, -10, 146, 166, -138, -160]],
+    [0.54, -80, [88, 92, 36, 40, -11, 150, 172, -142, -166]],
+    [0.63, -70, [86, 90, 73, 78, -10, 146, 166, -138, -160]],
+    [0.78, -26, [66, 64, 2, -4, -2, 122, 126, -112, -118]],
+    [0.88, 14, [48, 6, 26, -38, 7, 104, 96, -88, -84]],
+  ];
+  let jump = 0, jumps = [], nextJump = 0, fresh = false, K = J, E = D;
+  const keeping = () => mode === "live" || (mode === "replay" && fresh); // a visit's first showing becomes its print
+  function cabriole() {
+    if (jump && ++jump > AIR) jump = 0;
+    if (!jump) { K = J; E = D; return; }
+    const u = jump / AIR, all = [[0, 0, J], ...CABRIOLE, [1, 0, J]], i = all.findIndex((q) => q[0] >= u), a = all[i - 1], z = all[i];
+    const t = (u - a[0]) / (z[0] - a[0]), w = t * t * (3 - 2 * t), way = Math.abs(D.f) < 0.75 ? 0.75 * D.ft : D.f;
+    K = J.map((_, n) => a[2][n] + (z[2][n] - a[2][n]) * w);
+    E = { ...D, y: D.y + (a[1] + (z[1] - a[1]) * w) * S, f: D.f + (way - D.f) * Math.sin(u * Math.PI), tilt: D.tilt * (1 - Math.sin(u * Math.PI) * 0.7), fl: Math.max(D.fl, Math.sin(u * Math.PI) * 0.8) };
+  }
   const F = canvas(10, 10), f = F.getContext("2d"), G = canvas(10, 10), gg = G.getContext("2d"), Z = canvas(64, 64), zg = Z.getContext("2d");
   function dance(now) {
     const R = Math.ceil(190 * S), px = Math.ceil(R * 2 * dpr);
     if (F.width !== px) F.width = F.height = px;
     else { f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, px, px); }
-    const ox = D.x - R, oy = D.y - R * 0.95;
-    f.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr); D.hand = figure(f, J, D, S, now);
+    const ox = E.x - R, oy = E.y - R * 0.95;
+    f.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr); D.hand = figure(f, K, E, S, now);
     // afterglow: a half-size memory of where she has just been
     const gw = Math.ceil(W / 2), gh = Math.ceil(H / 2);
     if (G.width !== gw || G.height !== gh) { G.width = gw; G.height = gh; }
     gg.globalCompositeOperation = "destination-out"; gg.fillStyle = "rgba(0,0,0,.09)"; gg.fillRect(0, 0, gw, gh);
     gg.globalCompositeOperation = "source-over"; gg.globalAlpha = 0.055 + 0.05 * D.fl; gg.drawImage(F, ox / 2, oy / 2, R, R); gg.globalAlpha = 1;
     const L = 230 * S;
-    c.globalAlpha = 0.5; c.drawImage(LIGHT, D.x - L, D.y - L, L * 2, L * 2); c.globalAlpha = 0.8; c.drawImage(G, 0, 0, W, H);
+    c.globalAlpha = 0.5; c.drawImage(LIGHT, E.x - L, E.y - L, L * 2, L * 2); c.globalAlpha = 0.8; c.drawImage(G, 0, 0, W, H);
     zg.clearRect(0, 0, 64, 64); zg.drawImage(F, 0, 0, 64, 64);
     c.globalAlpha = 0.4; c.drawImage(Z, ox, oy, R * 2, R * 2); c.globalAlpha = 1; c.drawImage(F, ox, oy, R * 2, R * 2);
   }
@@ -250,17 +273,18 @@ export function startDance(root) {
       const e = (now - rp) * rate; let k = ri;
       while (k < rec.length - 1 && rec[k][0] < e) k++;
       ri = k;
+      if (nextJump < jumps.length && e >= jumps[nextJump]) { nextJump++; jump = 1; }
       if (rec[k]) { tx = rec[k][1] * W; ty = rec[k][2] * H; }
       if (e > rec[rec.length - 1][0] + 700) return finish();
     }
-    step(tx, ty);
-    const a = dancer ? handOf(J, D, S) : { x: tx, y: ty };
+    step(tx, ty); cabriole();
+    const a = dancer ? handOf(K, E, S) : { x: tx, y: ty };
     silk.add(a.x, a.y);
     if (tick++ % 4 === 0) mote(a.x, a.y);
-    if (mode === "live" && trail.length < 72000) {
+    if (keeping() && trail.length < 72000) {
       trail.push(a.x, a.y);
       const q = D.fl * Math.abs(D.f) + Math.max(0, -D.vy / S) * 0.12; // her finest moment, for the print
-      if (dancer && (!best || q > best.q) && trail.length > 120) best = { q, i: trail.length / 2 - 1, J: [...J], D: { ...D } };
+      if (dancer && !jump && (!best || q > best.q) && trail.length > 120) best = { q, i: trail.length / 2 - 1, J: [...J], D: { ...D } };
     }
   }
   function draw(now) {
@@ -280,7 +304,7 @@ export function startDance(root) {
     raf = requestAnimationFrame(frame);
   }
   const picture = () => { for (let i = 0; i < 520; i++) { const n = start + i * 16.6; advance(n); draw(n); } lastN = 0; };
-  if (still) picture();
+  if (still && !visit) picture();
   listen(window, "resize", () => { size(); if (still && mode === "demo") { wipe(); picture(); } });
   if (!document.hidden) raf = requestAnimationFrame(frame);
 
@@ -366,6 +390,7 @@ export function startDance(root) {
     s.setAttribute("aria-label", title + ": " + facts);
   }
   function finish() {
+    fresh = false;
     day = new Date(); compose();
     $("play").disabled = !rec.length;
     mode = "print"; $("print").classList.add("on"); root.classList.add("printed"); $("play").focus();
@@ -387,19 +412,29 @@ export function startDance(root) {
   listen($("sound"), "click", () => { on = !on; if (on) audio().catch(() => { on = false; label(); }); label(); });
   listen($("who"), "click", () => { dancer = !dancer; b = null; silk.q = null; $("who").setAttribute("aria-pressed", dancer); });
   listen($("done"), "click", () => {
-    if (mode === "live") finish();
+    if (mode === "live" || fresh) finish();
     else if (mode === "demo") { $("done").textContent = "Move first"; clearTimeout(hint); hint = setTimeout(() => ($("done").textContent = "Finish the piece"), 1600); }
   });
   listen($("play"), "click", () => {
     if (!rec.length) return;
     on = true; audio().catch(() => {}); label(); close(); wipe();
-    ri = 0; rate = Math.max(1, rec[rec.length - 1][0] / 30000); rp = performance.now(); mode = "replay";
+    ri = 0; nextJump = 0; jump = 0; rate = Math.max(1, rec[rec.length - 1][0] / 30000); rp = performance.now(); mode = "replay";
   });
   listen($("save"), "click", save);
   listen($("again"), "click", () => {
-    close(); wipe(); rec = []; notes = []; mode = "demo"; start = performance.now(); root.classList.remove("busy");
+    close(); wipe(); rec = []; jumps = []; jump = 0; notes = []; mode = "demo"; start = performance.now(); root.classList.remove("busy");
     if (still) picture();
   });
+
+  if (visit) {
+    rec = visit.path; jumps = visit.jumps; fresh = true; mode = "replay"; rp = performance.now(); root.classList.add("busy");
+    tx = rec[0][1] * W; ty = rec[0][2] * H; D.x = tx; D.y = ty + 92 * S;
+    if (still) { // straight to the finished print
+      let n = rp;
+      while (mode === "replay") { n += 16.6; advance(n); const a = handOf(K, E, S); sing(a.x, a.y, n); }
+      lastN = 0;
+    }
+  }
 
   return function stop() {
     if (stopped) return;

@@ -1,0 +1,14 @@
+.visit-card {
+  position: fixed; right: 20px; bottom: 20px; z-index: 40; width: min(300px, calc(100vw - 24px)); padding: 18px 20px 16px;
+  border-radius: 22px; background: #fffdf8; box-shadow: 0 24px 60px -28px rgba(74, 52, 38, 0.6), 0 0 0 1px var(--line);
+  animation: visit-card 0.8s var(--ease) both;
+}
+@keyframes visit-card { from { opacity: 0; transform: translateY(14px); } }
+.visit-card h2 { font: 400 1.4rem/1.15 var(--serif); color: var(--heading); margin: 0 32px 12px 0; }
+.visit-card .btn { cursor: pointer; }
+.visit-card p { margin: 12px 0 0; font-size: 0.78rem; color: var(--muted); }
+.visit-card .x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-2); font: 400 1.4rem/1 var(--sans); cursor: pointer; }
+.visit-card .x:hover { color: var(--ink); }
+@media (max-width: 480px) { .visit-card { right: 12px; bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) { .visit-card { animation: none; } }
+@media print { .visit-card { display: none; } }

@@ -33,13 +33,17 @@ import Base from "../layouts/Base.astro";
 
 <script>
   import { startDance } from "../scripts/dance.js";
+  import { claimVisit } from "../scripts/visit.js";
+  import { choreograph } from "../scripts/visit-dance.js";
 
   let stop: (() => void) | undefined;
   const leave = () => { stop?.(); stop = undefined; };
   document.addEventListener("astro:page-load", () => {
     leave();
     const root = document.querySelector<HTMLElement>("[data-dance]");
-    if (root) stop = startDance(root);
+    if (!root) return;
+    const visit = claimVisit();
+    stop = startDance(root, visit && choreograph(visit));
   });
   document.addEventListener("astro:before-swap", leave);
 </script>

@@ -64,6 +64,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     </style>
 
     <script>
+      import "../scripts/visit.js";
       import { startFluid, type FluidMode } from "../scripts/fluid";
 
       type Fluid = ReturnType<typeof startFluid>;
