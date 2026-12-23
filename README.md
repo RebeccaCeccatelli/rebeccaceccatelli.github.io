@@ -35,7 +35,15 @@ Add a day to the current month’s YAML (or create `2026-11.yaml`):
 ```
 
 When an entry grows into an article, write `src/content/notes/my-article.md` and add `note: my-article` to that entry.
-`npm run import-cues` re-imports everything from the Google Doc (overwrites the YAML files).
+`npm run import-cues` re-imports everything from the Google Doc. It keeps the categories set here, and stops without
+writing if an entry was edited here and would be lost (`npm run import-cues -- --force` replaces it anyway).
+
+### Changing categories
+
+Run `npm run edit`. The site opens on your computer, and every category on the Curiosities page becomes a menu: pick
+another one, or "New category…". Each change is saved straight to the month's YAML file; "Undo" takes back the last one,
+and "Miscellaneous" lists the entries still to sort. Nothing is online until you commit and push. The editor is part of
+the local dev server only (`tools/category-editor.mjs`) and never of the published site.
 
 ## Deploying
 

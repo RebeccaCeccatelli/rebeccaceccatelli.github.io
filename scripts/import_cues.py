@@ -7,8 +7,10 @@ Usage:
     python3 scripts/import_cues.py path/to.html # uses a local HTML export
 
 The doc must be shared as "anyone with the link can view".
-Re-running OVERWRITES the month files, so after you start editing the YAML by
-hand, prefer adding new entries there directly (or import into a scratch copy).
+Re-running rewrites the month files, but keeps the category each entry already
+has. If an entry in the files is missing from the doc or reads differently there
+(because you edited it by hand), nothing is written and the entries are listed;
+add --force to let the doc win.
 """
 import html
 import re
@@ -161,12 +163,61 @@ def dump_items(items, indent):
     return lines
 
 
+def existing(month):
+    """[(date, category, text)] of the entries already in a month's file."""
+    path = OUT / f"{month}.yaml"
+    if not path.exists():
+        return []
+    unquote = lambda s: re.sub(r"\\(.)", r"\1", s)
+    out, date, tag, tags = [], None, None, 0
+    for line in path.read_text(encoding="utf8").splitlines():
+        if m := re.match(r"  - date: (\S+)$", line):
+            date = m.group(1)
+        elif re.match(r"      - ", line):
+            tags += 1
+            m = re.match(r'      - tag: "(.*)"$', line)
+            tag = unquote(m.group(1)) if m else None
+        elif (m := re.match(r'        text: "(.*)"$', line)) and tag is not None:
+            out.append((date, tag, unquote(m.group(1))))
+            tag = None
+    if len(out) != tags:
+        sys.exit(f"{path.name} has entries this script can't read. Nothing was written.")
+    return out
+
+
+def keep_categories(by_month):
+    """Carry over the current categories; returns the entries an import would lose."""
+    lost = []
+    for month, ds in by_month.items():
+        new = {}
+        for d in ds:
+            for it in d["items"]:
+                new.setdefault((d["date"], it["text"]), []).append(it)
+        for date, tag, text in existing(month):
+            match = new.get((date, text))
+            if not match:
+                lost.append((date, tag, text))
+                continue
+            it = match.pop(0)
+            if it["tag"] != tag:
+                print(f"kept category {tag!r} (doc says {it['tag']!r}): {date} {text[:60]}")
+                it["tag"] = tag
+    return lost
+
+
 def main():
-    days = parse(load(sys.argv))
+    force = "--force" in sys.argv
+    days = parse(load([a for a in sys.argv if a != "--force"]))
     OUT.mkdir(parents=True, exist_ok=True)
     by_month = {}
     for d in days:
         by_month.setdefault(d["date"][:7], []).append(d)
+    lost = keep_categories(by_month)
+    if lost and not force:
+        print("\nNothing was written. These entries are missing from the doc or read differently there:")
+        for date, tag, text in lost:
+            print(f"  {date} [{tag}] {text[:90]}")
+        sys.exit("Update the doc, or run again with --force to replace them with the doc's version.")
     for month, ds in by_month.items():
         lines = [f"# Thoughts & Cues — {month}. Edit freely; text is Markdown.",
                  f"month: {yq(month)}", "days:"]
