@@ -1,7 +1,6 @@
 ---
 import { Image } from "astro:assets";
 import Base from "../layouts/Base.astro";
-// Replace src/assets/portrait.jpg with a larger original (≥ 600×600) for sharper retina rendering.
 import portrait from "../assets/portrait.jpg";
 import { profile, sections } from "../data/site";
 import { getCueDays, md, tint } from "../lib/cues";
@@ -20,7 +19,7 @@ const latest = days.slice(0, 6).flatMap((d) => d.items.map((i) => ({ ...i, label
         </div>
         <figure class="portrait" data-reveal style="--d:260ms">
           <span class="halo" aria-hidden="true"></span>
-          <Image src={portrait} alt="Rebecca Ceccatelli, smiling, in New York with the Manhattan Bridge behind her" width={240} height={240} loading="eager" />
+          <Image src={portrait} alt="Rebecca Ceccatelli, smiling, in New York with the Manhattan Bridge behind her" width={240} height={240} densities={[1, 2, 3]} quality={85} loading="eager" />
         </figure>
       </div>
       <div class="hero-foot">
