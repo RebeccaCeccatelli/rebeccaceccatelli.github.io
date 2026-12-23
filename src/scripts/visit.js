@@ -1,22 +1,26 @@
-// Remembers how the mouse or trackpad moved during the first minute of a visit, then offers it back as a dance.
+// Remembers how the mouse or trackpad moved during the first 30 seconds of a visit, then offers it back as a dance.
 // It keeps positions, times and "another section was opened", nothing else, and only in this page's memory:
 // nothing is stored or sent. The site changes pages without reloading, so the memory lasts from page to page;
 // closing or reloading the tab forgets it.
 import { navigate } from "astro:transitions/client";
 
 // Seconds, counted from the first movement. On the dev server /?visit=10 makes it shorter.
-const LENGTH = (import.meta.env.DEV && Number(new URLSearchParams(location.search).get("visit"))) || 60;
+const LENGTH = (import.meta.env.DEV && Number(new URLSearchParams(location.search).get("visit"))) || 30;
 const STEP = 50; // ms between points
-const MIN_POINTS = 60, MIN_TRAVEL = 3; // less than this is reading, not dancing (travel in screens)
+const MIN_POINTS = 30, MIN_TRAVEL = 1.5; // less than this is reading, not dancing (travel in screens)
+const QUIET = 900; // ms without moving or scrolling before the card may appear
 
 let path = [], flips = []; // [ms, x 0–1, y 0–1]; places in path where another section was opened
-let active = 0, since = 0, travel = 0, timer = 0, over = false, due = false, wanted = false, card = null;
+let active = 0, since = 0, travel = 0, timer = 0, over = false, due = false, wanted = false, stirred = 0, wait = 0, card = null;
 
 const section = () => location.pathname.split("/")[1];
 const dancing = () => section() === "dance"; // there the visitor already leads her
 const elapsed = () => active + (since ? performance.now() - since : 0);
 const forget = () => { path = []; flips = []; due = false; };
 const plan = () => { clearTimeout(timer); timer = setTimeout(end, Math.max(0, LENGTH * 1000 - elapsed())); };
+
+const stir = () => { if (!over || due) stirred = performance.now(); };
+for (const type of ["pointermove", "scroll", "wheel", "touchmove", "keydown"]) addEventListener(type, stir, { passive: true, capture: true });
 
 addEventListener("pointermove", (e) => {
   if (over || e.pointerType === "touch" || dancing()) return;
@@ -34,9 +38,12 @@ function end() {
   due = true;
   offer();
 }
-/** Shows the card once, at a moment when it does not interrupt dancing or typing. */
+/** Shows the card once, in a pause, never while the visitor is moving, scrolling, dancing or typing. */
 async function offer() {
   if (!due || dancing() || document.hidden || document.activeElement?.matches("input, select, textarea")) return;
+  const left = QUIET - (performance.now() - stirred);
+  clearTimeout(wait);
+  if (left > 0) { wait = setTimeout(offer, left + 20); return; }
   due = false;
   const { makeCard } = await import("./visit-card.js");
   card = makeCard(

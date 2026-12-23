@@ -214,27 +214,93 @@ export function startDance(root, visit = null) {
     J.forEach((v, i) => { const g = (POSE.rest[i] * R + POSE.arab[i] * A + POSE.leap[i] * up) / q; V[i] = (V[i] + (g - v) * 0.05) * 0.76; J[i] += V[i]; });
     D.tilt += (D.vx * 0.022 - D.tilt) * 0.12; D.fl += (sp - D.fl) * 0.08;
   }
-  // The cabriole, only in a visit's replay: plié, one leg held out in front while the other beats against it
-  // twice in the air, soft landing. It is laid over her steps (J, D) without changing them.
-  const AIR = 78; // steps, 1.3 s
-  const CABRIOLE = [ // when, lift, joints as in POSE
-    [0.15, 15, [44, -34, 34, -42, 8, 96, 84, -70, -60]],
-    [0.33, -46, [78, 84, 6, 0, -6, 128, 140, -118, -128]],
-    [0.45, -74, [84, 88, 71, 76, -10, 146, 166, -138, -160]],
-    [0.54, -80, [88, 92, 36, 40, -11, 150, 172, -142, -166]],
-    [0.63, -70, [86, 90, 73, 78, -10, 146, 166, -138, -160]],
-    [0.78, -26, [66, 64, 2, -4, -2, 122, 126, -112, -118]],
-    [0.88, 14, [48, 6, 26, -38, 7, 104, 96, -88, -84]],
-  ];
-  let jump = 0, jumps = [], nextJump = 0, fresh = false, K = J, E = D;
+  // ── moves: laid over her steps (J, D) without changing them ───────────────
+  // Each key: when (0–1), lift, joints as in POSE. Every move starts from and returns to her steps.
+  const MOVES = {
+    cabriole: { lasts: 78, keys: [ // one leg held out in front, the other beats against it twice
+      [0.18, 15, [44, -34, 34, -42, 8, 112, 104, -92, -92]], [0.33, -46, [78, 84, 6, 0, -6, 128, 140, -118, -128]],
+      [0.45, -74, [84, 88, 71, 76, -10, 146, 166, -138, -160]], [0.54, -80, [88, 92, 36, 40, -11, 150, 172, -142, -166]],
+      [0.63, -70, [86, 90, 73, 78, -10, 146, 166, -138, -160]], [0.78, -26, [66, 64, 2, -4, -2, 122, 126, -112, -118]],
+      [0.88, 14, [48, 6, 26, -38, 7, 104, 96, -88, -84]]] },
+    jete: { lasts: 74, keys: [ // a wide split in the air
+      [0.2, 13, [40, -30, 28, -44, 9, 116, 112, -96, -96]], [0.36, -44, [82, 88, -70, -84, 2, 116, 110, -92, -98]],
+      [0.52, -62, [92, 95, -95, -99, -3, 124, 114, -98, -104]], [0.7, -36, [84, 80, -84, -98, 2, 116, 106, -94, -100]],
+      [0.87, 13, [34, -14, -40, -78, 9, 98, 88, -86, -84]]] },
+    plie: { lasts: 58, keys: [ // a soft bend and rise, knees open
+      [0.36, 19, [46, -34, -46, 34, 0, 46, 16, -46, -16]], [0.7, -7, [3, 2, -3, -2, 0, 112, 132, -112, -132]]] },
+    turns: { lasts: 74, spins: 2, steady: true, keys: [ // travelling turns, feet together
+      [0.16, -4, [5, 2, -5, -2, 0, 66, 104, -66, -104]], [0.84, -4, [5, 2, -5, -2, 0, 66, 104, -66, -104]]] },
+  };
+  /** Pirouettes while the pointer rests: bend, turn on one leg, finish softly, breathe. */
+  function pirouette(n, side) {
+    const spin = n * 42, lasts = 26 + spin + 160, legs = (a, b) => (side > 0 ? [...a, ...b] : [-b[0], -b[1], -a[0], -a[1]]);
+    const up = [...legs([72, -58], [-1, -1]), 0, 140, 204, -140, -204], at = (f, lift, j) => [f / lasts, lift, j];
+    return { lasts, spins: n, from: 22 / lasts, to: (30 + spin) / lasts, steady: true, idle: true, keys: [
+      at(20, 13, [...legs([34, -26], [-30, 22]), 3, 74, 60, -84, -70]), at(38, -9, up), at(22 + spin, -9, up),
+      at(46 + spin, 9, [...legs([28, -16], [-30, 14]), 3, 102, 92, -102, -92]), at(76 + spin, 0, [2, 2, -4, -8, 1, 50, 26, -50, -26]),
+      at(124 + spin, -2, [2, 1, -3, -5, -2, 134, 160, -134, -160])] };
+  }
+  let m = null, jumps = [], nextJump = 0, fresh = false, K = J, E = D; // K, E: her steps with the move on top
   const keeping = () => mode === "live" || (mode === "replay" && fresh); // a visit's first showing becomes its print
-  function cabriole() {
-    if (jump && ++jump > AIR) jump = 0;
-    if (!jump) { K = J; E = D; return; }
-    const u = jump / AIR, all = [[0, 0, J], ...CABRIOLE, [1, 0, J]], i = all.findIndex((q) => q[0] >= u), a = all[i - 1], z = all[i];
-    const t = (u - a[0]) / (z[0] - a[0]), w = t * t * (3 - 2 * t), way = Math.abs(D.f) < 0.75 ? 0.75 * D.ft : D.f;
-    K = J.map((_, n) => a[2][n] + (z[2][n] - a[2][n]) * w);
-    E = { ...D, y: D.y + (a[1] + (z[1] - a[1]) * w) * S, f: D.f + (way - D.f) * Math.sin(u * Math.PI), tilt: D.tilt * (1 - Math.sin(u * Math.PI) * 0.7), fl: Math.max(D.fl, Math.sin(u * Math.PI) * 0.8) };
+  let frozen = false; // she turns for herself: no paint, no notes, nothing added to the piece
+  let gap = null, age = 0, out0 = null, changed = false, cool = 0, acts = [], nextAct = 0, side = 1, spare = 0, idleAt = 0;
+  const painting = () => (m?.steady || gap?.steady ? handOf(J, D, S) : handOf(K, E, S)); // while she spins, the ribbon follows her place, not her circling hand
+  function begins(name, at, n = 2 + (Math.random() < 0.4), s = (side = -side)) {
+    if (keeping() && !frozen) acts.push([at, name, n, s]); // a long rest is one pirouette in the replay
+    frozen = name === "idle";
+    m = { ...(name === "idle" ? pirouette(n, s) : MOVES[name]), name, i: 0, way: D.ft || 1 }; changed = true;
+  }
+  function ends() { m = null; changed = true; }
+  function overlay() {
+    if (m && ++m.i >= m.lasts) { cool = m.idle ? 0 : m.name === "jete" ? 110 : 45; ends(); }
+    if (!m && !gap && !changed) { K = J; E = D; return; }
+    let now = [...J, 0, D.f, D.tilt, D.fl];
+    if (m) {
+      const u = m.i / m.lasts, all = [[0, 0, J], ...m.keys, [1, 0, J]], i = all.findIndex((q) => q[0] >= u), a = all[i - 1], z = all[i];
+      const t = (u - a[0]) / (z[0] - a[0]), w = t * t * (3 - 2 * t), air = Math.sin(u * Math.PI);
+      let face = Math.abs(D.f) < 0.75 ? D.f + (0.75 * m.way - D.f) * air : D.f;
+      if (m.spins) {
+        const q = Math.max(0, Math.min(1, (u - (m.from ?? 0)) / ((m.to ?? 1) - (m.from ?? 0)))), r = q - (Math.sin(q * Math.PI * 2) / (Math.PI * 2)) * 0.7;
+        face = m.way * Math.cos(r * m.spins * Math.PI * 2);
+      }
+      now = [...J.map((_, n) => a[2][n] + (z[2][n] - a[2][n]) * w), a[1] + (z[1] - a[1]) * w, face, D.tilt * (1 - air * 0.7), Math.max(D.fl, air * (m.name === "plie" ? 0.35 : 0.8))];
+    }
+    // Whenever a move starts, stops or is interrupted, the difference melts away instead of snapping.
+    if (changed) { gap = (out0 ?? [...J, 0, D.f, D.tilt, D.fl]).map((v, n) => v - now[n]); gap.steady = !m && last === "steady"; age = 0; changed = false; }
+    if (gap) { const a = age++ * 0.26, k = (1 + a) * Math.exp(-a); now = now.map((v, n) => v + gap[n] * k); if (k < 0.004) gap = null; }
+    last = m?.steady ? "steady" : ""; out0 = m || gap ? now : null;
+    K = now.slice(0, 9); E = { ...D, y: D.y + now[9] * S, f: now[10], tilt: now[11], fl: now[12] };
+  }
+  // What the pointer is doing decides the move: resting, circling, sweeping sideways, dropping down.
+  let last = "", lx = 0, ly = 0, pvx = 0, pvy = 0, rest = 0, wound = 0, fell = 0;
+  function calm() { m = gap = out0 = null; changed = frozen = false; cool = rest = wound = fell = 0; pvx = pvy = 0; lx = tx; ly = ty; last = ""; }
+  function choose(at) {
+    const dx = tx - lx, dy = ty - ly, ox = pvx, oy = pvy;
+    lx = tx; ly = ty; pvx += (dx - pvx) * 0.22; pvy += (dy - pvy) * 0.22;
+    rest = Math.abs(dx) + Math.abs(dy) > 0.5 ? 0 : rest + 1;
+    if (frozen && !rest) wake();
+    if (mode === "replay" && !fresh) { // the same moves as the first time
+      while (nextAct < acts.length && at >= acts[nextAct][0]) { const [, name, n, s] = acts[nextAct++]; if (name !== "idle" || rest) begins(name, at, n, s); }
+      return;
+    }
+    if (!keeping() || !dancer) { if (m && !dancer) ends(); return; }
+    const sp = Math.hypot(pvx, pvy);
+    if (sp > 2.2 * S) wound += Math.atan2(ox * pvy - oy * pvx, ox * pvx + oy * pvy);
+    wound *= 0.99;
+    if (pvy > 13 * S && pvy > Math.abs(pvx) * 1.3) fell = 26; else if (fell) fell--;
+    if (cool) cool--;
+    if (still || m || cool) return;
+    if (rest >= 90) { if (!frozen) idleAt = performance.now(); begins("idle", at); }
+    else if (Math.abs(wound) > 5.6) { wound = 0; begins("turns", at); }
+    else if (Math.abs(pvx) > 14 * S && Math.abs(pvy) < Math.abs(pvx) * 0.45) begins("jete", at);
+    else if (fell && sp < 5 * S) { fell = 0; begins("plie", at); }
+  }
+  /** The pointer moved again: her pirouettes add one short pause to the replay and nothing to the piece. */
+  function wake() {
+    if (!frozen) return;
+    frozen = false;
+    if (mode === "live") { const gone = performance.now() - idleAt, kept = Math.min(gone, 3600); t0 += gone - kept; spare += kept; }
+    if (m?.idle) ends();
   }
   const F = canvas(10, 10), f = F.getContext("2d"), G = canvas(10, 10), gg = G.getContext("2d"), Z = canvas(64, 64), zg = Z.getContext("2d");
   function dance(now) {
@@ -242,7 +308,7 @@ export function startDance(root, visit = null) {
     if (F.width !== px) F.width = F.height = px;
     else { f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, px, px); }
     const ox = E.x - R, oy = E.y - R * 0.95;
-    f.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr); D.hand = figure(f, K, E, S, now);
+    f.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr); figure(f, K, E, S, now); D.hand = painting();
     // afterglow: a half-size memory of where she has just been
     const gw = Math.ceil(W / 2), gh = Math.ceil(H / 2);
     if (G.width !== gw || G.height !== gh) { G.width = gw; G.height = gh; }
@@ -257,34 +323,47 @@ export function startDance(root, visit = null) {
   // ── modes: demo (she dances alone), live (you lead), replay, print ─────────
   let mode = "demo", tx = W * 0.6, ty = H * 0.4, dancer = true, rp = 0, ri = 0, rate = 1, start = performance.now(), tick = 0;
   const demo = (s) => ({ x: W * (0.5 + 0.33 * Math.sin(s * 0.62)), y: H * (0.42 + 0.2 * Math.sin(s * 1.24 + 0.5) + 0.05 * Math.sin(s * 2.7)) });
-  function begin() { mode = "live"; wipe(); rec = []; notes = []; trail = []; best = null; t0 = performance.now(); root.classList.add("busy"); }
+  function begin() { mode = "live"; wipe(); rec = []; notes = []; trail = []; best = null; t0 = performance.now(); acts = []; spare = 0; calm(); root.classList.add("busy"); }
   function lead(e) {
     if (mode === "replay" || mode === "print") return;
     if (mode === "demo") begin();
+    if (Math.abs(e.clientX - tx) + Math.abs(e.clientY - ty) > 0.5) wake();
+    const jumped = !rec.length || e.type === "pointerdown"; // landing somewhere new is not a sweep
     tx = e.clientX; ty = e.clientY;
+    if (jumped) { lx = tx; ly = ty; }
     const last = rec[rec.length - 1], n = performance.now() - t0;
     if ((!last || n - last[0] > 24) && rec.length < 30000) rec.push([n, tx / W, ty / H]);
   }
   listen(T, "pointermove", lead); listen(T, "pointerdown", lead);
+  // A click or tap, as opposed to a drag, is a cabriole.
+  let down = null;
+  listen(T, "pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  listen(T, "pointerup", (e) => {
+    if (down && mode === "live" && dancer && m?.name !== "cabriole" && performance.now() - down.t < 350 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10) { wake(); begins("cabriole", performance.now() - t0); }
+    down = null;
+  });
   function advance(now) {
+    let at = now - t0;
     if (mode === "print") return;
     if (mode === "demo") { const q = demo((now - start) / 1000); tx = q.x; ty = q.y; }
     if (mode === "replay") {
       const e = (now - rp) * rate; let k = ri;
       while (k < rec.length - 1 && rec[k][0] < e) k++;
       ri = k;
-      if (nextJump < jumps.length && e >= jumps[nextJump]) { nextJump++; jump = 1; }
+      if (fresh && nextJump < jumps.length && e >= jumps[nextJump]) { nextJump++; begins("cabriole", e); }
+      at = e;
       if (rec[k]) { tx = rec[k][1] * W; ty = rec[k][2] * H; }
       if (e > rec[rec.length - 1][0] + 700) return finish();
     }
-    step(tx, ty); cabriole();
-    const a = dancer ? handOf(K, E, S) : { x: tx, y: ty };
+    step(tx, ty); choose(at); overlay();
+    if (frozen) return;
+    const a = dancer ? painting() : { x: tx, y: ty };
     silk.add(a.x, a.y);
     if (tick++ % 4 === 0) mote(a.x, a.y);
     if (keeping() && trail.length < 72000) {
       trail.push(a.x, a.y);
       const q = D.fl * Math.abs(D.f) + Math.max(0, -D.vy / S) * 0.12; // her finest moment, for the print
-      if (dancer && !jump && (!best || q > best.q) && trail.length > 120) best = { q, i: trail.length / 2 - 1, J: [...J], D: { ...D } };
+      if (dancer && (!m || !best) && (!best || q > best.q) && trail.length > 120) best = { q, i: trail.length / 2 - 1, J: [...J], D: { ...D } };
     }
   }
   function draw(now) {
@@ -293,7 +372,7 @@ export function startDance(root, visit = null) {
     motes();
     if (dancer) dance(now);
     const h = dancer ? D.hand : { x: tx, y: ty };
-    if (h) sing(h.x, h.y, now);
+    if (h && !frozen) sing(h.x, h.y, now);
   }
   let prev = performance.now(), acc = 0;
   function frame(now) {
@@ -314,7 +393,7 @@ export function startDance(root, visit = null) {
     if (document.hidden) { away = performance.now(); cancelAnimationFrame(raf); ac?.suspend(); return; }
     if (!away) return;
     const gone = performance.now() - away;
-    away = 0; t0 += gone; rp += gone; start += gone; lastN += gone; prev = performance.now();
+    away = 0; t0 += gone; rp += gone; start += gone; lastN += gone; idleAt += gone; prev = performance.now();
     if (on) ac?.resume();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   });
@@ -381,7 +460,7 @@ export function startDance(root, visit = null) {
       g.beginPath(); g.ellipse(x, ny, 8, 5.6, -0.38, 0, 7); g.fill();
       g.beginPath(); g.moveTo(x + (up ? 7 : -7), ny); g.lineTo(x + (up ? 7 : -7), ny + (up ? -42 : 42)); g.stroke();
     });
-    const sec = Math.max(1, Math.round((rec.length ? rec[rec.length - 1][0] : 0) / 1000));
+    const sec = Math.max(1, Math.round(((rec.length ? rec[rec.length - 1][0] : 0) - spare) / 1000));
     const title = "Your visit, " + day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
     const facts = notes.length + (notes.length === 1 ? " note, " : " notes, ") + sec + (sec === 1 ? " second" : " seconds") + " of dancing";
     g.textAlign = "center";
@@ -418,20 +497,20 @@ export function startDance(root, visit = null) {
   listen($("play"), "click", () => {
     if (!rec.length) return;
     on = true; audio().catch(() => {}); label(); close(); wipe();
-    ri = 0; nextJump = 0; jump = 0; rate = Math.max(1, rec[rec.length - 1][0] / 30000); rp = performance.now(); mode = "replay";
+    ri = 0; nextAct = 0; tx = rec[0][1] * W; ty = rec[0][2] * H; calm(); rate = Math.max(1, rec[rec.length - 1][0] / 30000); rp = performance.now(); mode = "replay";
   });
   listen($("save"), "click", save);
   listen($("again"), "click", () => {
-    close(); wipe(); rec = []; jumps = []; jump = 0; notes = []; mode = "demo"; start = performance.now(); root.classList.remove("busy");
+    close(); wipe(); rec = []; jumps = []; acts = []; spare = 0; calm(); notes = []; mode = "demo"; start = performance.now(); root.classList.remove("busy");
     if (still) picture();
   });
 
   if (visit) {
     rec = visit.path; jumps = visit.jumps; fresh = true; mode = "replay"; rp = performance.now(); root.classList.add("busy");
-    tx = rec[0][1] * W; ty = rec[0][2] * H; D.x = tx; D.y = ty + 92 * S;
+    tx = rec[0][1] * W; ty = rec[0][2] * H; D.x = tx; D.y = ty + 92 * S; calm();
     if (still) { // straight to the finished print
       let n = rp;
-      while (mode === "replay") { n += 16.6; advance(n); const a = handOf(K, E, S); sing(a.x, a.y, n); }
+      while (mode === "replay") { n += 16.6; advance(n); const a = handOf(J, D, S); sing(a.x, a.y, n); }
       lastN = 0;
     }
   }

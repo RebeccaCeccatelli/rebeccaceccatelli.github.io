@@ -1,10 +1,10 @@
-// Turns a recorded visit into something she can dance: pauses cut, path smoothed, 15 to 20 seconds, filling the stage.
+// Turns a recorded visit into something she can dance: pauses cut, path smoothed, 10 to 15 seconds, filling the stage.
 const PAUSE = 180, FRAME = 1000 / 60, APART = 1700; // ms; APART leaves room for one cabriole before the next
 
 export function choreograph({ path, flips }) {
   const cut = [0];
   for (let i = 1; i < path.length; i++) cut.push(cut[i - 1] + Math.min(PAUSE, path[i][0] - path[i - 1][0]));
-  const whole = cut[cut.length - 1], lasts = Math.min(20000, Math.max(15000, whole / 2.5)), n = Math.round(lasts / FRAME);
+  const whole = cut[cut.length - 1], lasts = Math.min(15000, Math.max(10000, whole / 2)), n = Math.round(lasts / FRAME);
   const axis = (k, middle, room) => {
     const v = [];
     for (let i = 0, j = 0; i <= n; i++) {
