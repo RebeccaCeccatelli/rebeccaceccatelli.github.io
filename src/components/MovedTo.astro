@@ -1,0 +1,21 @@
+---
+// Minimal redirect page for an address that has moved (GitHub Pages has no server-side redirects).
+interface Props { to: string }
+const { to } = Astro.props;
+const url = new URL(to, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>This page has moved</title>
+    <link rel="canonical" href={url} />
+    <script is:inline define:vars={{ to }}>location.replace(to + location.search + location.hash);</script>
+    <noscript><meta http-equiv="refresh" content={`0; url=${to}`} /></noscript>
+  </head>
+  <body>
+    <p>This page has moved to <a href={to}>{url.href}</a>.</p>
+  </body>
+</html>
