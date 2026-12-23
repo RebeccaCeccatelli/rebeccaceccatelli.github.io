@@ -119,6 +119,25 @@ export const languages = ["Italian — native", "English — fluent", "German �
 
 // ── Music ───────────────────────────────────────────────────────────────────
 
+// Shown first on the Music page (videos with a sharp, HD preview).
+export const highlights = {
+  solo: {
+    id: "8FDP4hOC9e4", composer: "Verdi – Liszt", piece: "Ernani & Salve Maria! paraphrases",
+    where: "Museo di Casa Martelli, Florence, May 2017",
+  },
+  chamber: [
+    {
+      id: "BQ7SFPDE_rM", composer: "César Franck", piece: "Violin Sonata in A major — II",
+      where: "Biblioteca Marucelliana, Florence, December 2017", with: "with Ginevra Tavani, violin",
+      more: { label: "All four movements", href: "https://www.youtube.com/playlist?list=PLoL0dyKqu5aPybQhUWCr1YpUJjXBsBB6l" },
+    },
+    {
+      id: "E13VQCBe3eM", composer: "Felix Mendelssohn", piece: "Piano Trio No. 2 in C minor — I",
+      where: "Villa Favard, Florence, May 2018", with: "with Ginevra Tavani, violin, and Leonardo Ristori, cello",
+    },
+  ],
+};
+
 export const recital = {
   title: "Graduation Recital",
   where: "Florence, October 2018",
