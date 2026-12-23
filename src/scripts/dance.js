@@ -232,6 +232,9 @@ export function startDance(root, visit = null) {
       [0.36, 19, [46, -34, -46, 34, 0, 46, 16, -46, -16]], [0.7, -7, [3, 2, -3, -2, 0, 112, 132, -112, -132]]] },
     turns: { lasts: 74, spins: 2, steady: true, keys: [ // travelling turns, feet together
       [0.16, -4, [5, 2, -5, -2, 0, 66, 104, -66, -104]], [0.84, -4, [5, 2, -5, -2, 0, 66, 104, -66, -104]]] },
+    bow: { lasts: 150, steady: true, keys: [ // révérence: arms open, one leg slides behind, chest and head incline
+      [0.22, -3, [4, 2, -10, -14, -3, 108, 122, -108, -122]], [0.5, 22, [46, -15, -23, -41, 31, 70, 82, -52, -62]],
+      [0.7, 23, [47, -16, -24, -42, 35, 66, 78, -50, -60]], [0.9, 1, [5, 1, -9, -14, 3, 58, 52, -58, -52]], [1, 0, [3, 1, -6, -9, 0, 54, 48, -54, -48]]] }, // she stays standing
   };
   /** Pirouettes while the pointer rests: bend, turn on one leg, finish softly, breathe. */
   function pirouette(n, side) {
@@ -249,7 +252,7 @@ export function startDance(root, visit = null) {
   const painting = () => (m?.steady || gap?.steady ? handOf(J, D, S) : handOf(K, E, S)); // while she spins, the ribbon follows her place, not her circling hand
   function begins(name, at, n = 2 + (Math.random() < 0.4), s = (side = -side)) {
     if (keeping() && !frozen) acts.push([at, name, n, s]); // a long rest is one pirouette in the replay
-    frozen = name === "idle";
+    frozen = name === "idle" || name === "bow";
     m = { ...(name === "idle" ? pirouette(n, s) : MOVES[name]), name, i: 0, way: D.ft || 1 }; changed = true;
   }
   function ends() { m = null; changed = true; }
@@ -260,7 +263,7 @@ export function startDance(root, visit = null) {
     if (m) {
       const u = m.i / m.lasts, all = [[0, 0, J], ...m.keys, [1, 0, J]], i = all.findIndex((q) => q[0] >= u), a = all[i - 1], z = all[i];
       const t = (u - a[0]) / (z[0] - a[0]), w = t * t * (3 - 2 * t), air = Math.sin(u * Math.PI);
-      let face = Math.abs(D.f) < 0.75 ? D.f + (0.75 * m.way - D.f) * air : D.f;
+      let face = D.f + (m.way - D.f) * Math.min(1, u * 7, (1 - u) * 7); // she keeps facing one way until it is done
       if (m.spins) {
         const q = Math.max(0, Math.min(1, (u - (m.from ?? 0)) / ((m.to ?? 1) - (m.from ?? 0)))), r = q - (Math.sin(q * Math.PI * 2) / (Math.PI * 2)) * 0.7;
         face = m.way * Math.cos(r * m.spins * Math.PI * 2);
@@ -327,7 +330,7 @@ export function startDance(root, visit = null) {
   const demo = (s) => ({ x: W * (0.5 + 0.33 * Math.sin(s * 0.62)), y: H * (0.42 + 0.2 * Math.sin(s * 1.24 + 0.5) + 0.05 * Math.sin(s * 2.7)) });
   function begin() { mode = "live"; wipe(); rec = []; notes = []; trail = []; best = null; t0 = performance.now(); acts = []; spare = 0; calm(); root.classList.add("busy"); }
   function lead(e) {
-    if (mode === "replay" || mode === "print") return;
+    if (mode !== "demo" && mode !== "live") return;
     if (mode === "demo") begin();
     if (Math.abs(e.clientX - tx) + Math.abs(e.clientY - ty) > 0.5) wake();
     const jumped = !rec.length || e.type === "pointerdown"; // landing somewhere new is not a sweep
@@ -339,7 +342,7 @@ export function startDance(root, visit = null) {
   listen(T, "pointermove", lead); listen(T, "pointerdown", lead);
   // A click or tap, as opposed to a drag, is a cabriole.
   let down = null;
-  listen(T, "pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  listen(T, "pointerdown", (e) => { if (mode === "bow" && !film) return print(); down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   listen(T, "pointerup", (e) => {
     if (down && mode === "live" && dancer && m?.name !== "cabriole" && performance.now() - down.t < 350 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10) { wake(); begins("cabriole", performance.now() - t0); }
     down = null;
@@ -347,6 +350,7 @@ export function startDance(root, visit = null) {
   function advance(now) {
     let at = now - t0;
     if (mode === "print") return;
+    if (mode === "bow") { step(tx, ty); D.ft = m.way; overlay(); if (!m) print(); return; }
     if (mode === "demo") { const q = demo((now - start) / 1000); tx = q.x; ty = q.y; }
     if (mode === "replay") {
       const e = (now - rp) * rate; let k = ri;
@@ -476,7 +480,14 @@ export function startDance(root, visit = null) {
   function replay(lasting) {
     wipe(); ri = 0; nextAct = 0; tx = rec[0][1] * W; ty = rec[0][2] * H; calm(); rate = Math.max(1, rec[rec.length - 1][0] / lasting); rp = performance.now(); mode = "replay";
   }
-  function finish() {
+  /** The end of a dance: a bow, then the print. A second press skips the bow. */
+  function finish(quick) {
+    if (still || !dancer || !rec.length) return print();
+    mode = "bow"; begins("bow"); if (quick) m.lasts = 94;
+    // close to an edge she glides in, so all of her is seen
+    tx = Math.max(140 * S, Math.min(W - 140 * S, tx)); ty = Math.max(60 * S, Math.min(H - 220 * S, ty));
+  }
+  function print() {
     fresh = false;
     if (film) film.shown = performance.now(); // the print is ready, it ends the video
     else { day = new Date(); compose(); }
@@ -517,7 +528,7 @@ export function startDance(root, visit = null) {
     try { film.reel = roll(film.sheet, film.tape.stream, type); } catch { wrap("This browser could not make the video. You can save the image instead."); }
   }
   function shoot(now) {
-    const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, whole = rec[rec.length - 1][0] / rate + 700;
+    const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, whole = rec[rec.length - 1][0] / rate + 700 + (dancer && !still ? MOVES.bow.lasts * 16.6 : 0);
     $("progress").value = Math.min(1, (film.shown ? whole + now - film.shown : now - rp) / (whole + HOLD));
     if (!film.shown) { g.globalAlpha = 1; g.fillStyle = "#f6f1e7"; g.fillRect(0, 0, w, h); g.drawImage(P, 0, 0, w, h); g.drawImage(T, 0, 0, w, h); return; }
     const s = $("sheet"), edge = Math.min(w, h) * 0.045, rim = edge * 0.3, k = Math.min((w - edge * 2) / s.width, (h - edge * 2) / s.height), a = s.width * k, b = s.height * k;
@@ -546,7 +557,8 @@ export function startDance(root, visit = null) {
   listen($("sound"), "click", () => { on = !on; if (on) audio().catch(() => { on = false; label(); }); label(); });
   listen($("who"), "click", () => { dancer = !dancer; b = null; silk.q = null; $("who").setAttribute("aria-pressed", dancer); });
   listen($("done"), "click", () => {
-    if (mode === "live" || fresh) finish();
+    if (mode === "bow") print();
+    else if (mode === "live" || fresh) finish(true);
     else if (mode === "demo") { $("done").textContent = "Move first"; clearTimeout(hint); hint = setTimeout(() => ($("done").textContent = "Finish the piece"), 1600); }
   });
   listen($("play"), "click", () => {
