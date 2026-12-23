@@ -485,7 +485,8 @@ export function startDance(root, visit = null) {
     if (still || !dancer || !rec.length) return print();
     mode = "bow"; begins("bow"); if (quick) m.lasts = 94;
     // close to an edge she glides in, so all of her is seen
-    tx = Math.max(140 * S, Math.min(W - 140 * S, tx)); ty = Math.max(60 * S, Math.min(H - 220 * S, ty));
+    tx = Math.max(140 * S, Math.min(W - 140 * S, tx)); ty = Math.max(60 * S, Math.min((film ? (film.set.top / film.sheet.height) * H : H) - 220 * S, ty));
+    if (film) film.bow = performance.now(); // and above the closing lines
   }
   function print() {
     fresh = false;
@@ -508,33 +509,69 @@ export function startDance(root, visit = null) {
   }
 
   // ── the video: the replay filmed as it plays, then the print ──────────────
-  const type = filmType(), HOLD = 3400; // ms on the print
+  const type = filmType(), HOLD = 4500; // ms on the closing shot
+  /** The site's logo, taken from the menu, as a picture that can be drawn. */
+  async function logo() {
+    const svg = document.querySelector(".mark svg")?.cloneNode(true);
+    if (!svg) return null;
+    const [, , w, h] = svg.getAttribute("viewBox").split(/[\s,]+/).map(Number), img = new Image();
+    svg.setAttribute("width", (w / h) * 400); svg.setAttribute("height", 400); svg.style.color = "#4a3426";
+    img.src = "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    return img.decode().then(() => img, () => null); // without it the line still stands
+  }
   function startFilm() {
     if (film || !rec.length) return;
     const awake = audio(); // while the click still counts
     film = { sheet: canvas(2, 2) }; root.classList.add("filming"); $("problem").textContent = ""; $("progress").value = 0; $("cancel").focus();
     const mine = film;
-    Promise.all([awake, letters]).then(() => { if (film === mine && !stopped) { film.ready = true; if (!document.hidden) action(); } }).catch(() => { if (film === mine) wrap("This browser could not make the video. You can save the image instead."); });
+    Promise.all([awake, logo(), document.fonts.load('italic 46px "Instrument Serif"'), letters]).then(([, mark]) => { if (film === mine && !stopped) { film.mark = mark; film.ready = true; if (!document.hidden) action(); } }).catch(() => { if (film === mine) wrap("This browser could not make the video. You can save the image instead."); });
   }
   function action() {
     if (!film?.ready || document.hidden || stopped) return;
     halt();
     const [w, h] = frameSize(W, H);
-    film.sheet.width = w; film.sheet.height = h; film.shown = 0;
+    film.sheet.width = w; film.sheet.height = h; film.shown = film.bow = 0; film.set = closing(w, h);
     fine = w / W; size(); close(); replay(20000);
     mouth.gain.value = on ? 1 : 0; // the video always has the notes; the room only if sound is on
     film.tape = ac.createMediaStreamDestination(); bus.connect(film.tape);
     shoot(performance.now());
     try { film.reel = roll(film.sheet, film.tape.stream, type); } catch { wrap("This browser could not make the video. You can save the image instead."); }
   }
+  /** Where things go in the closing shot: the print, and below it the logo and three lines. */
+  function closing(w, h) {
+    const s = $("sheet"), u = Math.min(w, h) * (h > w ? 1.1 : 1), edge = u * 0.03, rim = u * 0.011, block = u * 0.16;
+    const k = Math.min((w - edge * 2) / s.width, (h - block - edge * 3) / s.height), a = s.width * k, b = s.height * k, y = (h - b - block - edge) / 2;
+    return { u, rim, a, b, x: (w - a) / 2, y, top: y + b + edge, block };
+  }
+  function thanks(g, w, { u, top, block }) {
+    const r = block * 0.4, gap = u * 0.028, cy = top + block / 2, big = `${u * 0.05}px "Instrument Serif",Georgia,serif`, small = `500 ${u * 0.027}px Inter,system-ui,sans-serif`;
+    g.font = big; const left = (w - (r * 2 + gap + g.measureText("Thanks for visiting my website!").width)) / 2, x = left + r * 2 + gap;
+    seal(g, left + r, cy, r);
+    g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#4a3426"; g.fillText("Thanks for visiting my website!", x, cy - u * 0.043);
+    g.font = "italic " + big; g.fillText("Rebecca", x, cy + u * 0.009);
+    g.font = small; g.fillStyle = "#6b5a4b"; g.fillText("rebeccaceccatelli.github.io", x, cy + u * 0.056);
+  }
+  function seal(g, x, y, r) {
+    if (!film.mark) return;
+    const mh = r * 1.5, mw = (mh * film.mark.width) / film.mark.height;
+    g.fillStyle = "#fffdf8"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.drawImage(film.mark, x - mw / 2, y - mh / 2, mw, mh);
+  }
   function shoot(now) {
     const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, whole = rec[rec.length - 1][0] / rate + 700 + (dancer && !still ? MOVES.bow.lasts * 16.6 : 0);
+    const { u, rim, a, b, x, y, top } = film.set, since = film.bow || film.shown, lines = since ? Math.max(0, Math.min(1, (now - since - 300) / 900)) : 0;
     $("progress").value = Math.min(1, (film.shown ? whole + now - film.shown : now - rp) / (whole + HOLD));
-    if (!film.shown) { g.globalAlpha = 1; g.fillStyle = "#f6f1e7"; g.fillRect(0, 0, w, h); g.drawImage(P, 0, 0, w, h); g.drawImage(T, 0, 0, w, h); return; }
-    const s = $("sheet"), edge = Math.min(w, h) * 0.045, rim = edge * 0.3, k = Math.min((w - edge * 2) / s.width, (h - edge * 2) / s.height), a = s.width * k, b = s.height * k;
-    g.globalAlpha = now - film.shown > 700 ? 1 : 0.09;
-    g.fillStyle = "#e4d8c6"; g.fillRect(0, 0, w, h); g.fillStyle = "#fffdf8"; g.fillRect((w - a) / 2 - rim, (h - b) / 2 - rim, a + rim * 2, b + rim * 2); g.drawImage(s, (w - a) / 2, (h - b) / 2, a, b);
-    g.globalAlpha = 1;
+    if (!film.shown) {
+      g.globalAlpha = 1; g.fillStyle = "#f6f1e7"; g.fillRect(0, 0, w, h);
+      g.globalAlpha = 0.6 * (1 - lines); seal(g, w / 2, h - u * 0.05, u * 0.028); // a quiet logo, behind the dance
+      g.globalAlpha = 1; g.drawImage(P, 0, 0, w, h); g.drawImage(T, 0, 0, w, h);
+      const veil = g.createLinearGradient(0, top - u * 0.05, 0, top + u * 0.04); veil.addColorStop(0, "rgba(246,241,231,0)"); veil.addColorStop(1, "rgba(246,241,231,.94)");
+      g.globalAlpha = lines; g.fillStyle = veil; g.fillRect(0, top - u * 0.05, w, h); // the ribbon steps back behind the words
+    } else {
+      g.globalAlpha = now - film.shown > 700 ? 1 : 0.09;
+      g.fillStyle = "#e4d8c6"; g.fillRect(0, 0, w, h); g.fillStyle = "#fffdf8"; g.fillRect(x - rim, y - rim, a + rim * 2, b + rim * 2); g.drawImage($("sheet"), x, y, a, b);
+    }
+    g.globalAlpha = lines; thanks(g, w, film.set); g.globalAlpha = 1;
+    if (!film.shown) return;
     if (now - film.shown > HOLD) {
       const mine = film, reel = film.reel; film.reel = null; film.ready = false;
       reel.cut().then((blob) => { if (film === mine) { wrap(); keep(blob, extension(type)); } }).catch(() => { if (film === mine) wrap("The video could not be finished. You can try again, or save the image."); });
