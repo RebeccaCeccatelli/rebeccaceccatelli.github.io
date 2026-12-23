@@ -160,6 +160,8 @@ export const musicTimeline = [
   { when: "2007", text: "First concerts — the beginning of thirteen years of solo and chamber performances." },
   { when: "2010", text: "Admitted to the “Luigi Cherubini” Conservatory of Florence, aged ten." },
   { when: "2018", text: "Master’s in Classical Piano Performance, 110/110 summa cum laude. Assistant teaching in Prato and Florence." },
+  { when: "2020", text: "Decided to focus mostly on computer science." },
+  { when: "2020–2026", text: "Kept playing the piano, as a hobby." },
   { when: "2026", text: "Back to Shostakovich’s Preludes & Fugues — and teaching machines to write music at the MIT Media Lab." },
 ];
 
