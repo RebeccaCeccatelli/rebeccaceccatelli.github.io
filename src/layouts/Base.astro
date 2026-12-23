@@ -8,10 +8,11 @@ import { profile } from "../data/site";
 interface Props {
   title?: string;
   description?: string;
-  /** How strongly the liquid background reacts on this page. */
-  fluid?: "full" | "soft" | "subtle";
+  /** How strongly the liquid background reacts on this page; "off" pauses it. */
+  fluid?: "full" | "soft" | "subtle" | "off";
+  footer?: boolean;
 }
-const { title, description = profile.intro, fluid = "soft" } = Astro.props;
+const { title, description = profile.intro, fluid = "soft", footer = true } = Astro.props;
 const fullTitle = title ? `${title} — ${profile.name}` : `${profile.name} — ${profile.tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
@@ -46,7 +47,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <main id="main">
       <slot />
     </main>
-    <Footer />
+    {footer && <Footer />}
 
     <style is:global>
       #fluid { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; display: block; }
@@ -71,12 +72,12 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 
       function boot() {
         const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!w.__fluidTried) {
+        if (!w.__fluidTried && document.documentElement.dataset.fluid !== "off") {
           w.__fluidTried = true;
           const canvas = document.getElementById("fluid") as HTMLCanvasElement | null;
           w.__fluid = !reduce && canvas ? startFluid(canvas, mode()) : null;
         }
-        document.documentElement.classList.toggle("no-fluid", !w.__fluid);
+        document.documentElement.classList.toggle("no-fluid", !w.__fluid || document.documentElement.dataset.fluid === "off");
         w.__fluid?.setMode(mode());
 
         // reveal on scroll

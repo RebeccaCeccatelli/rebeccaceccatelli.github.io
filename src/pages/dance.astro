@@ -1,0 +1,77 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Lead the dance" fluid="off" footer={false} description="A ballerina follows your mouse or finger, painting and playing piano notes as she moves. Finish the piece, replay it and save the print.">
+  <div class="dance" data-dance>
+    <canvas class="layer" data-paint aria-hidden="true"></canvas>
+    <canvas class="layer lead" data-top role="img" aria-label="A ballerina who follows your pointer, painting as she dances"></canvas>
+    <header class="intro">
+      <h1>Lead the dance</h1>
+      <p>Move the mouse, trackpad or finger. She follows, and every step leaves paint and a note.</p>
+    </header>
+    <div class="bar" role="group" aria-label="Controls" data-bar>
+      <button type="button" data-sound aria-pressed="false">Sound off</button>
+      <button type="button" data-who aria-pressed="true">Dancer</button>
+      <button type="button" class="strong" data-done>Finish the piece</button>
+    </div>
+    <section class="print" aria-label="Your finished piece" data-print>
+      <div>
+        <figure>
+          <canvas data-sheet role="img" aria-label="Your finished piece"></canvas>
+        </figure>
+        <div class="acts">
+          <button type="button" class="strong" data-play>Play it back</button>
+          <button type="button" data-save>Save the print</button>
+          <button type="button" data-again>New canvas</button>
+        </div>
+      </div>
+    </section>
+    <noscript><p class="nojs">This page needs JavaScript to dance.</p></noscript>
+  </div>
+</Base>
+
+<script>
+  import { startDance } from "../scripts/dance.js";
+
+  let stop: (() => void) | undefined;
+  const leave = () => { stop?.(); stop = undefined; };
+  document.addEventListener("astro:page-load", () => {
+    leave();
+    const root = document.querySelector<HTMLElement>("[data-dance]");
+    if (root) stop = startDance(root);
+  });
+  document.addEventListener("astro:before-swap", leave);
+</script>
+
+<style>
+  :global(html:has([data-dance])), :global(html:has([data-dance]) body) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .dance { --soft: #5d5347; --umber: #4a3426; position: fixed; inset: 0; background: #f6f1e7; color: #1d1915; }
+  .layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .lead { touch-action: none; cursor: crosshair; }
+  h1 { font-family: var(--serif); font-weight: 400; color: var(--umber); line-height: 1.05; margin: 0; }
+  /* below the site menu */
+  .intro { position: absolute; left: max(16px, 4vw); top: 92px; right: 16px; pointer-events: none; transition: opacity 0.8s; }
+  .intro h1 { font-size: clamp(32px, 5vw, 48px); }
+  .intro p { margin: 8px 0 0; color: var(--soft); max-width: 34ch; line-height: 1.5; }
+  .busy .intro { opacity: 0; }
+  .bar {
+    position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; padding: 6px;
+    background: #fffdf8; border-radius: 999px; box-shadow: 0 8px 28px -12px rgba(74, 52, 38, 0.45);
+  }
+  button { font: 500 15px/1 var(--sans); min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: #1d1915; cursor: pointer; white-space: nowrap; }
+  button:hover { background: #efe6d5; }
+  button[aria-pressed="true"] { background: #e9dcc4; }
+  button.strong { background: #1d1915; color: #f6f1e7; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:focus-visible { outline: 2px solid #8a5a36; outline-offset: 2px; }
+  .print { position: absolute; inset: 0; display: none; place-items: center; background: #e4d8c6; padding: 84px 16px 16px; overflow: auto; }
+  .print.on { display: grid; }
+  .printed .bar { visibility: hidden; }
+  figure { margin: auto; width: min(100%, 980px, calc((100vh - 200px) * var(--ar, 1.5))); min-width: min(100%, 260px); background: #fffdf8; padding: clamp(8px, 1.4vw, 14px); box-shadow: 0 40px 80px -36px rgba(74, 52, 38, 0.7); }
+  figure canvas { display: block; width: 100%; height: auto; }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+  .acts button:not(.strong) { background: #fffdf8; }
+  .nojs { position: absolute; inset: auto 16px 90px; text-align: center; }
+  @media (max-width: 480px) { .bar button, .acts button { padding: 0 12px; font-size: 14px; } }
+</style>

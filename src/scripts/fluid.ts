@@ -374,8 +374,9 @@ export function startFluid(canvas: HTMLCanvasElement, initialMode: FluidMode = "
     render();
     raf = requestAnimationFrame(frame);
   }
+  let paused = false; // on pages that hide the background
   const onVis = () => {
-    if (document.hidden) { cancelAnimationFrame(raf); running = false; }
+    if (document.hidden || paused) { cancelAnimationFrame(raf); running = false; }
     else if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); }
   };
   document.addEventListener("visibilitychange", onVis);
@@ -383,7 +384,7 @@ export function startFluid(canvas: HTMLCanvasElement, initialMode: FluidMode = "
   intro();
 
   return {
-    setMode(m: FluidMode) { mode = MODES[m] ?? MODES.soft; },
+    setMode(m: FluidMode | "off") { mode = MODES[m as FluidMode] ?? MODES.soft; paused = m === "off"; onVis(); },
     burst: intro,
   };
 }

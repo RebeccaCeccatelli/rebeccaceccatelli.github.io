@@ -1,0 +1,412 @@
+// "Lead the dance": a ballerina follows the pointer, painting ribbons and playing notes.
+// startDance(root) runs the piece inside root and returns a function that stops everything
+// (animation, listeners, sound). Nothing is stored or sent: the recording lives in memory only.
+
+// Dawn colours, close neighbours so any two blend cleanly.
+const COL = [[190, 112, 108], [214, 148, 120], [204, 166, 106], [152, 166, 134], [112, 142, 174], [138, 122, 170], [178, 116, 146]];
+const mix = (u) => { const n = COL.length, i = Math.floor(u), k = u - i, a = COL[((i % n) + n) % n], b = COL[(((i + 1) % n) + n) % n]; return a.map((v, q) => Math.round(v + (b[q] - v) * k)); };
+const css = (u, a) => `rgba(${mix(u)},${a})`;
+const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+const lerp = (a, z, t) => ({ x: a.x + (z.x - a.x) * t, y: a.y + (z.y - a.y) * t });
+
+/** Soft round spots: one per colour, and a pale light. */
+function spot(size, stops) {
+  const k = canvas(size, size), g = k.getContext("2d"), r = size / 2, f = g.createRadialGradient(r, r, 0, r, r, r);
+  stops.forEach(([o, c]) => f.addColorStop(o, c));
+  g.fillStyle = f; g.fillRect(0, 0, size, size);
+  return k;
+}
+
+// ── silk: every strand follows the hand with its own patience, so the strands open into a veil ──
+const NS = 64;
+const STR = Array.from({ length: NS }, (_, i) => {
+  const t = i / (NS - 1);
+  return { t, k: 0.34 * Math.pow(0.045 / 0.34, Math.pow(t, 0.85)), a: 0.1 + 0.16 * Math.pow(Math.sin(t * Math.PI), 0.6) + (i % 9 === 0 ? 0.16 : 0) + (i === 0 ? 0.2 : 0) };
+});
+class Silk {
+  constructor(g, u, blobs, soft = 1) { Object.assign(this, { g, u, blobs, soft, q: null, hue: 0, run: 0, l: null }); }
+  add(x, y) {
+    const { g, u } = this;
+    if (!this.q) { this.q = STR.map(() => [x, y]); this.l = [x, y]; return; }
+    const d = Math.hypot(x - this.l[0], y - this.l[1]);
+    this.l = [x, y]; this.hue += d / (620 * u); this.run += d;
+    g.globalCompositeOperation = "source-over"; g.lineCap = "butt"; g.lineWidth = 0.95 * u;
+    STR.forEach((s, i) => {
+      const q = this.q[i], nx = q[0] + (x - q[0]) * s.k, ny = q[1] + (y - q[1]) * s.k;
+      if (Math.hypot(nx - q[0], ny - q[1]) < 0.04 * u) return;
+      g.strokeStyle = css(this.hue + s.t * 1.5, s.a * this.soft);
+      g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(nx, ny); g.stroke(); q[0] = nx; q[1] = ny;
+    });
+    if (this.run > 46 * u) {
+      this.run = 0; g.globalCompositeOperation = "multiply";
+      const q = this.q[NS >> 1], R = 95 * u;
+      g.globalAlpha = 0.05 * this.soft; g.drawImage(this.blobs[Math.floor(this.hue + 0.8) % COL.length], q[0] - R, q[1] - R, R * 2, R * 2); g.globalAlpha = 1;
+    }
+    g.globalCompositeOperation = "source-over";
+  }
+}
+function pearl(g, x, y, v, u) {
+  g.fillStyle = "rgba(255,252,245,.9)"; g.beginPath(); g.arc(x, y, (2 + v * 1.5) * u, 0, 7); g.fill();
+  g.strokeStyle = "rgba(150,104,74,.45)"; g.lineWidth = 0.8 * u; g.stroke();
+}
+
+// ── the dancer's drawing ────────────────────────────────────────────────────
+const dirS = (o, a, l, d, u) => ({ x: o.x + Math.sin((a * Math.PI) / 180) * l * u * d.f, y: o.y + Math.cos((a * Math.PI) / 180) * l * u });
+/** Where her leading hand is, for joints j and position d at scale u. */
+function handOf(j, d, u) {
+  const sh = dirS(d, 180 - j[4], 44, d, u), o = { x: sh.x + 5 * u * d.f, y: sh.y + 3 * u }, e = dirS(o, j[5], 27, d, u), w = dirS(e, j[6], 27, d, u);
+  return dirS(w, j[6] + 14, 8, d, u);
+}
+/** One flowing shape through any number of joints. */
+function tube(g, P, w, u) {
+  const L = [], Rr = [], n = P.length, at = (i) => P[Math.max(0, Math.min(n - 1, i))], E = 9;
+  const cr = (a, b, c0, d, t) => 0.5 * (2 * b + (c0 - a) * t + (2 * a - 5 * b + 4 * c0 - d) * t * t + (3 * b - a - 3 * c0 + d) * t * t * t);
+  const pt = (i, t) => ({ x: cr(at(i - 1).x, at(i).x, at(i + 1).x, at(i + 2).x, t), y: cr(at(i - 1).y, at(i).y, at(i + 1).y, at(i + 2).y, t) });
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < (i === n - 2 ? E + 1 : E); k++) {
+    const t = k / E, o = pt(i, t), z = pt(i, Math.min(1, t + 0.02)), y = pt(i, Math.max(0, t - 0.02));
+    const a = Math.atan2(z.y - y.y, z.x - y.x) + Math.PI / 2, e = t * t * (3 - 2 * t), r = ((w[i] + (w[i + 1] - w[i]) * e) * u) / 2;
+    L.push([o.x + Math.cos(a) * r, o.y + Math.sin(a) * r]); Rr.unshift([o.x - Math.cos(a) * r, o.y - Math.sin(a) * r]);
+  }
+  g.beginPath(); [...L, ...Rr].forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); g.fill();
+  g.beginPath(); g.arc(P[0].x, P[0].y, (w[0] * u) / 2, 0, 7); g.fill();
+  g.beginPath(); g.arc(P[n - 1].x, P[n - 1].y, (w[n - 1] * u) / 2, 0, 7); g.fill();
+}
+/** Draws her on g and returns her leading hand. */
+function figure(g, j, d, u, now) {
+  const dir = (o, a, l) => dirS(o, a, l, d, u), h = { x: d.x, y: d.y }, t = j[4], sh = dir(h, 180 - t, 44);
+  const body = g.createLinearGradient(0, h.y - 80 * u, 0, h.y + 100 * u);
+  body.addColorStop(0, "#5f4138"); body.addColorStop(0.42, "#8a6055"); body.addColorStop(1, "#c4968a");
+  const bodice = g.createLinearGradient(sh.x, sh.y, h.x, h.y);
+  bodice.addColorStop(0, "rgba(222,178,168,0)"); bodice.addColorStop(0.3, "rgba(222,178,168,.92)"); bodice.addColorStop(1, "#ecccc2");
+  const leg = (i, k) => {
+    const o = { x: h.x + k * 3 * u * d.f, y: h.y + 2 * u }, kn = dir(o, j[i], 43), an = dir(kn, j[i + 1], 41), toe = dir(an, j[i + 1] + (k < 0 ? -4 : 4), 18);
+    g.fillStyle = body; tube(g, [o, lerp(o, kn, 0.5), kn, lerp(kn, an, 0.36), an, lerp(an, toe, 0.45), toe], [14, 11.6, 7.6, 7.9, 4.3, 4.2, 1], u);
+  };
+  const arm = (i, k) => {
+    const o = { x: sh.x + k * 5 * u * d.f, y: sh.y + 3 * u }, e = dir(o, j[i], 27), w = dir(e, j[i + 1], 27), f = dir(w, j[i + 1] + k * 14, 8);
+    g.fillStyle = body; tube(g, [lerp(sh, o, 0.4), lerp(o, e, 0.45), e, lerp(e, w, 0.5), w, f], [6.4, 5.4, 4.3, 3.8, 2.7, 0.9], u);
+    return f;
+  };
+  const wa = dir(h, 180 - t, 6), ang = -d.tilt * 2 + d.f * t * 0.006;
+  const tutu = (a0, a1) => {
+    for (let l = 0; l < 9; l++) {
+      const rx = (66 - l * 4.4 + d.fl * 7) * u, ry = (10 + l * 2.1 + d.fl * 4) * u;
+      g.save(); g.translate(wa.x, wa.y + l * 1.5 * u); g.rotate(ang);
+      const f = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      f.addColorStop(0, "rgba(243,217,208,0)"); f.addColorStop(0.2, "rgba(240,208,198,.30)"); f.addColorStop(0.7, "rgba(232,190,182,.24)"); f.addColorStop(1, "rgba(226,186,190,.05)");
+      g.scale(1, ry / rx); g.fillStyle = f; g.beginPath(); g.moveTo(0, 0);
+      for (let i = 0; i <= 64; i++) { const a = a0 + ((a1 - a0) * i) / 64, r = rx * (1 + 0.022 * Math.sin(a * 19 + l * 1.7 + now / 300) + 0.018 * Math.sin(a * 7 - now / 520 + l)); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.closePath(); g.fill();
+      if (l % 3 === 0) {
+        g.lineWidth = 0.7 * u; g.strokeStyle = "rgba(190,134,128,.10)";
+        for (let i = 1; i < 34; i++) { const a = a0 + ((a1 - a0) * i) / 34; g.beginPath(); g.moveTo(Math.cos(a) * rx * 0.25, Math.sin(a) * rx * 0.25); g.lineTo(Math.cos(a) * rx * 0.96, Math.sin(a) * rx * 0.96); g.stroke(); }
+      }
+      g.restore();
+    }
+  };
+  arm(7, -1); leg(2, -1); tutu(Math.PI, Math.PI * 2); leg(0, 1);
+  const mid = { x: (h.x + sh.x) / 2 - d.f * 1.2 * u, y: (h.y + sh.y) / 2 + 3 * u }, col = dir(sh, 180 - t * 0.6, 3), nk = dir(sh, 180 - t * 0.4, 14), hd = dir(sh, 180 - t * 0.25, 24);
+  g.fillStyle = body;
+  tube(g, [{ x: h.x, y: h.y + 5 * u }, mid, lerp(mid, sh, 0.6), col], [15, 11, 14.6, 9], u); tube(g, [col, lerp(col, nk, 0.5), nk, lerp(nk, hd, 0.5)], [9, 5.4, 4.6, 5], u);
+  g.fillStyle = bodice; tube(g, [{ x: h.x, y: h.y + 5 * u }, mid, lerp(mid, sh, 0.6), lerp(mid, sh, 0.86)], [15.4, 11.4, 15, 13.4], u);
+  tutu(0, Math.PI);
+  g.fillStyle = body; g.beginPath(); g.ellipse(hd.x + d.f * 1.2 * u, hd.y + 0.6 * u, 5.5 * u, 7.6 * u, -d.f * 0.16, 0, 7); g.fill();
+  const hair = g.createRadialGradient(hd.x, hd.y - 3 * u, 0, hd.x, hd.y, 12 * u); hair.addColorStop(0, "#4b322b"); hair.addColorStop(1, "#5f4138"); g.fillStyle = hair;
+  g.beginPath(); g.ellipse(hd.x - d.f * 1.3 * u, hd.y - 2.2 * u, 5.7 * u, 6.4 * u, d.f * 0.35, 0, 7); g.fill(); g.beginPath(); g.arc(hd.x - d.f * 6 * u, hd.y - 6.4 * u, 3.7 * u, 0, 7); g.fill();
+  return arm(5, 1);
+}
+
+// ── notes ───────────────────────────────────────────────────────────────────
+const SCALE = [0, 2, 4, 7, 9]; // D major pentatonic, so nothing clashes
+
+export function startDance(root) {
+  const $ = (name) => root.querySelector(`[data-${name}]`);
+  const P = $("paint"), T = $("top"), p = P.getContext("2d"), c = T.getContext("2d");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const off = new AbortController();
+  const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: off.signal });
+  let stopped = false, raf = 0, hint = 0;
+  const BLOB = COL.map((q) => spot(128, [[0, `rgba(${q},1)`], [0.45, `rgba(${q},.42)`], [1, `rgba(${q},0)`]]));
+  const LIGHT = spot(256, [[0, "rgba(255,252,244,1)"], [0.5, "rgba(255,250,240,.45)"], [1, "rgba(255,250,240,0)"]]);
+
+  let W, H, S, dpr;
+  function size() {
+    const old = W && P.width ? canvas(P.width, P.height) : null;
+    if (old) old.getContext("2d").drawImage(P, 0, 0);
+    W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); S = Math.max(0.72, Math.min(1.35, Math.min(W, H) / 620));
+    for (const k of [P, T]) { k.width = W * dpr; k.height = H * dpr; k.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0); }
+    if (old) p.drawImage(old, 0, 0, W, H);
+  }
+  size();
+
+  // ── sound: a soft struck string ───────────────────────────────────────────
+  let ac, out, on = false;
+  function audio() {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      out = ac.createDynamicsCompressor();
+      const g = ac.createGain(); g.gain.value = 0.5; out.connect(g).connect(ac.destination);
+    }
+    return ac.resume();
+  }
+  function ring(n, v) {
+    if (!on || !ac) return;
+    const t = ac.currentTime, f = 440 * 2 ** ((n - 69) / 12), len = 1.1 + (90 - n) / 28;
+    [[1, 1], [2, 0.42], [3, 0.16], [4.02, 0.08]].forEach(([m, a]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a * 0.3, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len / m ** 0.6);
+      o.connect(g).connect(out); o.start(t); o.stop(t + len);
+    });
+  }
+  const pitch = (y) => { const d = Math.round((1 - y / H) * 17); return 50 + 12 * Math.floor(d / 5) + SCALE[((d % 5) + 5) % 5]; };
+
+  // ── one note for every stretch of ribbon: pitch from height, loudness from speed ──
+  let silk = new Silk(p, S, BLOB), b = null, rec = [], notes = [], trail = [], best = null, t0 = 0, lastN = 0, dist = 0;
+  function sing(x, y, now) {
+    if (!b) { b = { x, y }; return; }
+    const d = Math.hypot(x - b.x, y - b.y);
+    if (d < 1.5) return;
+    dist += d; b = { x, y };
+    if (dist > 74 * S && now - lastN > 120) {
+      dist = 0; lastN = now;
+      const v = Math.min(1, 0.35 + d / 45), m = pitch(y);
+      ring(m, v);
+      if (mode === "live") notes.push({ m, v, i: trail.length });
+      pearl(p, x, y, v, S);
+      for (let k = 0; k < 5; k++) mote(x, y, 1.6);
+    }
+  }
+  const wipe = () => { p.clearRect(0, 0, W, H); silk = new Silk(p, S, BLOB); b = null; dist = 0; };
+
+  // drifting light
+  const M = [];
+  function mote(x, y, e = 1) {
+    if (still || M.length > 90) return;
+    M.push({ x: x + (Math.random() - 0.5) * 16 * S, y: y + (Math.random() - 0.5) * 16 * S, vx: (Math.random() - 0.5) * 0.5 * e, vy: (Math.random() - 0.35) * 0.4 * e, l: 1, d: 0.006 + Math.random() * 0.01, r: (1.5 + Math.random() * 3.5) * S, c: Math.floor(Math.random() * COL.length) });
+  }
+  function motes() {
+    for (let i = M.length; i--; ) {
+      const m = M[i];
+      m.x += m.vx; m.y += m.vy; m.vy += 0.004; m.l -= m.d;
+      if (m.l <= 0) { M.splice(i, 1); continue; }
+      c.globalAlpha = Math.sin(m.l * Math.PI) * 0.6; c.drawImage(BLOB[m.c], m.x - m.r * 2, m.y - m.r * 2, m.r * 4, m.r * 4);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ── the dancer: joint angles in degrees, 0 = down, 90 = the way she faces, 180 = up ──
+  const POSE = {
+    rest: [2, 2, 72, -55, 2, 168, 200, -158, -196],
+    arab: [-3, -3, -88, -98, 20, 112, 100, -72, -84],
+    leap: [84, 90, -84, -92, 6, 140, 122, -116, -104],
+  };
+  const J = [...POSE.rest], V = J.map(() => 0);
+  const D = { x: W * 0.6, y: H * 0.55, vx: 0, vy: 0, f: 1, ft: 1, tilt: 0, hand: null, fl: 0 };
+  function step(tx, ty) {
+    const gx = tx - D.f * 34 * S, gy = ty + 92 * S;
+    D.vx += (gx - D.x) * 0.022; D.vy += (gy - D.y) * 0.022; D.vx *= 0.8; D.vy *= 0.8; D.x += D.vx; D.y += D.vy;
+    if (Math.abs(D.vx) > 1.1) D.ft = Math.sign(D.vx);
+    D.f += (D.ft - D.f) * 0.13;
+    const sp = Math.min(1, Math.hypot(D.vx, D.vy) / (6 * S)), up = Math.max(0, Math.min(1, (-D.vy / S - 1.5) / 4)), A = sp * (1 - up), R = 1 - Math.max(A, up);
+    const q = A + up + R;
+    J.forEach((v, i) => { const g = (POSE.rest[i] * R + POSE.arab[i] * A + POSE.leap[i] * up) / q; V[i] = (V[i] + (g - v) * 0.05) * 0.76; J[i] += V[i]; });
+    D.tilt += (D.vx * 0.022 - D.tilt) * 0.12; D.fl += (sp - D.fl) * 0.08;
+  }
+  const F = canvas(10, 10), f = F.getContext("2d"), G = canvas(10, 10), gg = G.getContext("2d"), Z = canvas(64, 64), zg = Z.getContext("2d");
+  function dance(now) {
+    const R = Math.ceil(190 * S), px = Math.ceil(R * 2 * dpr);
+    if (F.width !== px) F.width = F.height = px;
+    else { f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, px, px); }
+    const ox = D.x - R, oy = D.y - R * 0.95;
+    f.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr); D.hand = figure(f, J, D, S, now);
+    // afterglow: a half-size memory of where she has just been
+    const gw = Math.ceil(W / 2), gh = Math.ceil(H / 2);
+    if (G.width !== gw || G.height !== gh) { G.width = gw; G.height = gh; }
+    gg.globalCompositeOperation = "destination-out"; gg.fillStyle = "rgba(0,0,0,.09)"; gg.fillRect(0, 0, gw, gh);
+    gg.globalCompositeOperation = "source-over"; gg.globalAlpha = 0.055 + 0.05 * D.fl; gg.drawImage(F, ox / 2, oy / 2, R, R); gg.globalAlpha = 1;
+    const L = 230 * S;
+    c.globalAlpha = 0.5; c.drawImage(LIGHT, D.x - L, D.y - L, L * 2, L * 2); c.globalAlpha = 0.8; c.drawImage(G, 0, 0, W, H);
+    zg.clearRect(0, 0, 64, 64); zg.drawImage(F, 0, 0, 64, 64);
+    c.globalAlpha = 0.4; c.drawImage(Z, ox, oy, R * 2, R * 2); c.globalAlpha = 1; c.drawImage(F, ox, oy, R * 2, R * 2);
+  }
+
+  // ── modes: demo (she dances alone), live (you lead), replay, print ─────────
+  let mode = "demo", tx = W * 0.6, ty = H * 0.4, dancer = true, rp = 0, ri = 0, rate = 1, start = performance.now(), tick = 0;
+  const demo = (s) => ({ x: W * (0.5 + 0.33 * Math.sin(s * 0.62)), y: H * (0.42 + 0.2 * Math.sin(s * 1.24 + 0.5) + 0.05 * Math.sin(s * 2.7)) });
+  function begin() { mode = "live"; wipe(); rec = []; notes = []; trail = []; best = null; t0 = performance.now(); root.classList.add("busy"); }
+  function lead(e) {
+    if (mode === "replay" || mode === "print") return;
+    if (mode === "demo") begin();
+    tx = e.clientX; ty = e.clientY;
+    const last = rec[rec.length - 1], n = performance.now() - t0;
+    if ((!last || n - last[0] > 24) && rec.length < 30000) rec.push([n, tx / W, ty / H]);
+  }
+  listen(T, "pointermove", lead); listen(T, "pointerdown", lead);
+  function advance(now) {
+    if (mode === "print") return;
+    if (mode === "demo") { const q = demo((now - start) / 1000); tx = q.x; ty = q.y; }
+    if (mode === "replay") {
+      const e = (now - rp) * rate; let k = ri;
+      while (k < rec.length - 1 && rec[k][0] < e) k++;
+      ri = k;
+      if (rec[k]) { tx = rec[k][1] * W; ty = rec[k][2] * H; }
+      if (e > rec[rec.length - 1][0] + 700) return finish();
+    }
+    step(tx, ty);
+    const a = dancer ? handOf(J, D, S) : { x: tx, y: ty };
+    silk.add(a.x, a.y);
+    if (tick++ % 4 === 0) mote(a.x, a.y);
+    if (mode === "live" && trail.length < 72000) {
+      trail.push(a.x, a.y);
+      const q = D.fl * Math.abs(D.f) + Math.max(0, -D.vy / S) * 0.12; // her finest moment, for the print
+      if (dancer && (!best || q > best.q) && trail.length > 120) best = { q, i: trail.length / 2 - 1, J: [...J], D: { ...D } };
+    }
+  }
+  function draw(now) {
+    c.clearRect(0, 0, W, H);
+    if (mode === "print") return;
+    motes();
+    if (dancer) dance(now);
+    const h = dancer ? D.hand : { x: tx, y: ty };
+    if (h) sing(h.x, h.y, now);
+  }
+  let prev = performance.now(), acc = 0;
+  function frame(now) {
+    acc += Math.min(60, now - prev); prev = now;
+    // With reduced motion the opening picture stays still; she moves only when led.
+    if (still && mode === "demo") acc = 0;
+    else { while (acc >= 16.6) { advance(now); acc -= 16.6; } draw(now); }
+    raf = requestAnimationFrame(frame);
+  }
+  const picture = () => { for (let i = 0; i < 520; i++) { const n = start + i * 16.6; advance(n); draw(n); } lastN = 0; };
+  if (still) picture();
+  listen(window, "resize", () => { size(); if (still && mode === "demo") { wipe(); picture(); } });
+  if (!document.hidden) raf = requestAnimationFrame(frame);
+
+  // Pause in a hidden tab; the clocks skip the time away.
+  let away = document.hidden ? performance.now() : 0;
+  listen(document, "visibilitychange", () => {
+    if (document.hidden) { away = performance.now(); cancelAnimationFrame(raf); ac?.suspend(); return; }
+    if (!away) return;
+    const gone = performance.now() - away;
+    away = 0; t0 += gone; rp += gone; start += gone; lastN += gone; prev = performance.now();
+    if (on) ac?.resume();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  });
+
+  // ── the print: the same dance, smoothed, centred and re-woven at full size ──
+  let day = new Date(), lettered = false;
+  const letters = Promise.allSettled([document.fonts.load('68px "Instrument Serif"'), document.fonts.load("27px Inter")]).then(() => {
+    lettered = true;
+    if (!stopped && mode === "print") compose(); // finished before the fonts were in: letter it again
+  });
+  function compose() {
+    const s = $("sheet"), g = s.getContext("2d"), tall = H > W * 1.1, w = tall ? 1600 : 2400, h = tall ? 2100 : 1600, margin = w * 0.108;
+    root.style.setProperty("--ar", w / h); s.width = w; s.height = h;
+    g.fillStyle = "#f8f3ea"; g.fillRect(0, 0, w, h);
+    let path = [];
+    for (let i = 0; i < trail.length; i += 2) path.push([trail[i], trail[i + 1]]);
+    if (path.length < 2) path = [[W / 2, H / 2], [W / 2 + 1, H / 2]];
+    const N = Math.min(path.length, 3600), src = path.length, idx = (i) => Math.min(N - 1, Math.round((i * (N - 1)) / Math.max(1, src - 1)));
+    path = Array.from({ length: N }, (_, i) => path[Math.round((i * (src - 1)) / (N - 1))].slice());
+    for (const k of [0, 1]) for (let r = 0; r < 2; r++) {
+      for (let i = 1; i < N; i++) path[i][k] = path[i - 1][k] + (path[i][k] - path[i - 1][k]) * 0.2;
+      for (let i = N - 2; i >= 0; i--) path[i][k] = path[i + 1][k] + (path[i][k] - path[i + 1][k]) * 0.2;
+    }
+    const xs = path.map((q) => q[0]), ys = path.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const cx = w / 2, cy = h * 0.445, k = Math.min((w * 0.7) / Math.max(60, x1 - x0), (h * 0.56) / Math.max(60, y1 - y0), 5);
+    path = path.map((q) => [cx + (q[0] - (x0 + x1) / 2) * k, cy + (q[1] - (y0 + y1) / 2) * k]);
+    let len = 0;
+    for (let i = 1; i < N; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+
+    // dawn washes and a pale moon behind everything
+    const hu = (notes.length * 0.7) % COL.length;
+    g.globalCompositeOperation = "multiply";
+    [[0.2, 0.3, 900, 0, 0.2], [0.82, 0.22, 820, 2, 0.18], [0.74, 0.72, 900, 4, 0.17], [0.28, 0.78, 760, 5, 0.13]].forEach(([x, y, R, c0, a]) => { g.globalAlpha = a; g.drawImage(BLOB[Math.floor(hu + c0) % COL.length], w * x - R, h * y - R, R * 2, R * 2); });
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    const mr = Math.min(h * 0.33, w * 0.36), moon = g.createRadialGradient(cx - mr * 0.3, cy - mr * 0.35, mr * 0.1, cx, cy, mr);
+    moon.addColorStop(0, "rgba(255,253,247,.95)"); moon.addColorStop(0.85, "rgba(255,250,240,.62)"); moon.addColorStop(1, "rgba(255,248,236,.5)");
+    g.fillStyle = moon; g.beginPath(); g.arc(cx, cy, mr, 0, 7); g.fill();
+
+    // the longer the dance, the finer the thread
+    const weave = new Silk(g, 2.15, BLOB, Math.max(0.3, Math.min(1.15, Math.pow(9500 / Math.max(1, len), 0.42))));
+    path.forEach((q) => weave.add(q[0], q[1]));
+    for (let i = 0; i < 70; i++) weave.add(...path[N - 1]);
+    const every = Math.max(1, Math.ceil(notes.length / 60));
+    notes.forEach((n, i) => { if (i % every) return; const q = path[idx(n.i / 2)]; pearl(g, q[0], q[1], n.v, 1.7); });
+
+    // she stays in the picture, caught at her finest moment
+    if (best) {
+      const q = path[idx(best.i)], d = { ...best.D, tilt: Math.max(-0.22, Math.min(0.22, best.D.tilt)) }, U = 2.35, hand = handOf(best.J, { ...d, x: 0, y: 0 }, U), L = 430;
+      d.x = Math.max(330, Math.min(w - 330, q[0] - hand.x)); d.y = Math.max(260, Math.min(h - 560, q[1] - hand.y));
+      g.globalAlpha = 0.75; g.drawImage(LIGHT, d.x - L, d.y - L, L * 2, L * 2); g.globalAlpha = 1;
+      figure(g, best.J, d, U, 0);
+    }
+
+    // her melody, on a staff that fades at both ends
+    const y = h - 262, fade = g.createLinearGradient(margin, 0, w - margin, 0);
+    [[0, 0], [0.12, 0.5], [0.88, 0.5], [1, 0]].forEach(([o, a]) => fade.addColorStop(o, `rgba(110,80,64,${a})`));
+    g.strokeStyle = fade; g.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(margin, y + i * 15); g.lineTo(w - margin, y + i * 15); g.stroke(); }
+    const st = Math.max(1, Math.ceil(notes.length / (tall ? 36 : 56))), q = notes.filter((_, i) => i % st === 0);
+    const sp = Math.min(34, (w - margin * 2 - 160) / Math.max(1, q.length - 1)), sx = cx - (sp * (q.length - 1)) / 2;
+    g.fillStyle = g.strokeStyle = "#6b4a3c"; g.lineWidth = 1.8;
+    q.forEach((n, i) => {
+      const x = sx + sp * i, ny = y + 68 - (n.m - 50) * 1.9, up = ny > y + 30;
+      g.beginPath(); g.ellipse(x, ny, 8, 5.6, -0.38, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(x + (up ? 7 : -7), ny); g.lineTo(x + (up ? 7 : -7), ny + (up ? -42 : 42)); g.stroke();
+    });
+    const sec = Math.max(1, Math.round((rec.length ? rec[rec.length - 1][0] : 0) / 1000));
+    const title = "Your visit, " + day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    const facts = notes.length + (notes.length === 1 ? " note, " : " notes, ") + sec + (sec === 1 ? " second" : " seconds") + " of dancing";
+    g.textAlign = "center";
+    g.fillStyle = "#4a3426"; g.font = '68px "Instrument Serif",Georgia,serif'; g.fillText(title, cx, h - 92);
+    g.fillStyle = "#7a6a5b"; g.font = "27px Inter,system-ui,sans-serif"; g.fillText(facts, cx, h - 46);
+    s.setAttribute("aria-label", title + ": " + facts);
+  }
+  function finish() {
+    day = new Date(); compose();
+    $("play").disabled = !rec.length;
+    mode = "print"; $("print").classList.add("on"); root.classList.add("printed"); $("play").focus();
+  }
+  /** The print as a PNG, once its lettering is in the right fonts. */
+  async function save() {
+    if (!lettered) await letters;
+    if (stopped || mode !== "print") return;
+    const blob = await new Promise((done) => $("sheet").toBlob(done, "image/png"));
+    if (!blob || stopped) return;
+    const two = (n) => String(n).padStart(2, "0"), url = URL.createObjectURL(blob);
+    Object.assign(document.createElement("a"), { href: url, download: `your-visit-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.png` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  // ── controls ──────────────────────────────────────────────────────────────
+  const label = () => { $("sound").textContent = on ? "Sound on" : "Sound off"; $("sound").setAttribute("aria-pressed", on); };
+  const close = () => { $("print").classList.remove("on"); root.classList.remove("printed"); };
+  listen($("sound"), "click", () => { on = !on; if (on) audio().catch(() => { on = false; label(); }); label(); });
+  listen($("who"), "click", () => { dancer = !dancer; b = null; silk.q = null; $("who").setAttribute("aria-pressed", dancer); });
+  listen($("done"), "click", () => {
+    if (mode === "live") finish();
+    else if (mode === "demo") { $("done").textContent = "Move first"; clearTimeout(hint); hint = setTimeout(() => ($("done").textContent = "Finish the piece"), 1600); }
+  });
+  listen($("play"), "click", () => {
+    if (!rec.length) return;
+    on = true; audio().catch(() => {}); label(); close(); wipe();
+    ri = 0; rate = Math.max(1, rec[rec.length - 1][0] / 30000); rp = performance.now(); mode = "replay";
+  });
+  listen($("save"), "click", save);
+  listen($("again"), "click", () => {
+    close(); wipe(); rec = []; notes = []; mode = "demo"; start = performance.now(); root.classList.remove("busy");
+    if (still) picture();
+  });
+
+  return function stop() {
+    if (stopped) return;
+    stopped = true; on = false;
+    cancelAnimationFrame(raf); clearTimeout(hint); off.abort();
+    ac?.close().catch(() => {});
+    M.length = 0; trail = []; rec = []; notes = [];
+    for (const k of [P, T, F, G, Z, $("sheet")]) k.width = k.height = 0; // give the memory back
+  };
+}
