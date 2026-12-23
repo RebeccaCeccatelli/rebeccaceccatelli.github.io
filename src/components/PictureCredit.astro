@@ -1,0 +1,15 @@
+---
+import type { Credit } from "../lib/cues";
+interface Props { credit: Credit }
+const { credit: c } = Astro.props;
+---
+
+<p class="pc">
+  Picture: <a href={c.source} target="_blank" rel="noopener">{c.caption}</a>{c.author && <>, {c.author}</>} ·
+  {" "}{c.licenseUrl ? <a href={c.licenseUrl} target="_blank" rel="noopener">{c.license}</a> : c.license}
+</p>
+
+<style>
+  .pc { margin: 12px 0 0; font-size: 0.75rem; line-height: 1.5; color: var(--muted); }
+  .pc a { color: inherit; }
+</style>

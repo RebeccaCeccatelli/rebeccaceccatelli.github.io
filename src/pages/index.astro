@@ -1,6 +1,7 @@
 ---
 import { Image } from "astro:assets";
 import Base from "../layouts/Base.astro";
+import PictureCredit from "../components/PictureCredit.astro";
 import portrait from "../assets/portrait.jpg";
 import { profile, sections } from "../data/site";
 import { getCueDays, md, tint, previewsFor, coverOf } from "../lib/cues";
@@ -8,7 +9,7 @@ import { getCueDays, md, tint, previewsFor, coverOf } from "../lib/cues";
 const days = await getCueDays();
 const latest = days
   .slice(0, 8)
-  .flatMap((d) => d.items.map((i) => ({ ...i, label: d.label, cover: coverOf(previewsFor(i))?.image })))
+  .flatMap((d) => d.items.map((i) => ({ ...i, label: d.label, cover: coverOf(previewsFor(i), i, d.date) })))
   .filter((i) => i.tag)
   .sort((a, b) => Number(!!b.cover) - Number(!!a.cover))
   .slice(0, 3);
@@ -65,9 +66,10 @@ const latest = days
       <div class="latest">
         {latest.map((i, k) => (
           <article class="card glass cue" data-reveal style={`--d:${k * 90}ms`}>
-            {i.cover && <img class="cover" src={i.cover} alt="" loading="lazy" decoding="async" />}
+            {i.cover && <img class="cover" src={i.cover.image} alt="" loading="lazy" decoding="async" style={i.cover.focus && `object-position:${i.cover.focus}`} />}
             <div class="meta"><span class="chip" data-tint={tint(i.tag!)}>{i.tag}</span><span class="small muted">{i.label}</span></div>
             <p class="clamp" set:html={md(i.text)} />
+            {i.cover?.credit && <PictureCredit credit={i.cover.credit} />}
           </article>
         ))}
       </div>

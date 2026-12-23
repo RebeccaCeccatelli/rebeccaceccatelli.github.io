@@ -20,8 +20,8 @@ const icon = ICONS[slug(tag)];
 ---
 
 {preview ? (
-  <a class="th" href={preview.url} target="_blank" rel="noopener" aria-label={`Open ${preview.title ?? "link"}${preview.site ? ` (${preview.site})` : ""}`}>
-    <span class="box"><img src={preview.image} alt="" width="320" height="240" loading="lazy" decoding="async" /></span>
+  <a class="th" href={preview.url} target="_blank" rel="noopener" aria-label={preview.credit ? `Picture source: ${preview.credit.caption}` : `Open ${preview.title ?? "link"}${preview.site ? ` (${preview.site})` : ""}`}>
+    <span class="box"><img src={preview.image} alt="" width="320" height="240" loading="lazy" decoding="async" style={preview.focus && `object-position:${preview.focus}`} /></span>
     {preview.site && <span class="src">{preview.site}</span>}
   </a>
 ) : (
@@ -38,7 +38,7 @@ const icon = ICONS[slug(tag)];
   img { width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
   a.th:hover .box { box-shadow: 0 0 0 1px var(--line-2), var(--shadow-lift); }
   a.th:hover img { transform: scale(1.04); }
-  .src { font-size: 0.72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src { font-size: 0.72rem; color: var(--muted); line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .tile { background: color-mix(in srgb, var(--tint) 22%, #fffaf2); color: color-mix(in srgb, var(--tint) 60%, var(--ink)); }
   .tile[data-tint="0"] { --tint: var(--caramel); }
   .tile[data-tint="1"] { --tint: var(--sage); }

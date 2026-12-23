@@ -3,6 +3,7 @@ import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import CueSub from "../../components/CueSub.astro";
 import CueThumb from "../../components/CueThumb.astro";
+import PictureCredit from "../../components/PictureCredit.astro";
 import LinkCards from "../../components/LinkCards.astro";
 import { getCueDays, md, tagCounts, slug, tint, previewsFor, coverOf } from "../../lib/cues";
 
@@ -13,7 +14,7 @@ const notes = (await getCollection("notes", (n) => !n.data.draft)).sort((a, b) =
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const entries = days.flatMap((d) =>
   d.items.map((it) => {
-      const previews = previewsFor(it), cover = coverOf(previews);
+      const previews = previewsFor(it), cover = coverOf(previews, it, d.date);
       return { ...it, iso: iso(d.date), month: iso(d.date).slice(0, 7), label: d.label, cover, more: previews.filter((p) => p !== cover) };
     }),
 );
@@ -82,7 +83,7 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
 
     <ul class="items">
       {entries.map((it, i) => {
-        const extra = !!(it.note || it.sub?.length || it.more.length);
+        const extra = !!(it.note || it.sub?.length || it.more.length || it.cover?.credit);
         return (
           <li class:list={["item", { later: !isFirstView(i) }]} data-tag={it.tag ? slug(it.tag) : ""} data-date={it.iso}>
             <CueThumb preview={it.cover} tag={it.tag} />
@@ -94,6 +95,7 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
                   {it.sub?.length ? <CueSub items={it.sub} /> : null}
                   {it.note && <a class="link-arrow small" href={`/curiosities/${it.note}/`}>Read the note <span>→</span></a>}
                   <LinkCards items={it.more} />
+                  {it.cover?.credit && <PictureCredit credit={it.cover.credit} />}
                 </div>
               )}
               <button type="button" class="link small" data-toggle aria-expanded="false" hidden>Show more</button>

@@ -41,3 +41,11 @@ When an entry grows into an article, write `src/content/notes/my-article.md` and
 
 The repository must be named **`rebeccaceccatelli.github.io`**. In the repo’s *Settings → Pages*, set *Source* to **GitHub Actions**.
 Every push to `main` then rebuilds and publishes the site. Existing project sites (`/tonic`, `/music_EBT`, …) keep working.
+
+## Pictures in the Cabinet of Curiosities
+
+Entries normally show the preview picture of their link (`src/data/previews.json`, generated).
+To choose a picture by hand, put it in `public/cue-images/` and add it to `src/data/cue-images.json`:
+the entry's `date`, the first words of its text (`starts`), the `caption`, the `source` page, the `license`
+and, when the licence asks for it, the `author` and `licenseUrl`. `focus` is optional and says which part stays
+visible when the picture is cropped (for example `50% 20%`).
