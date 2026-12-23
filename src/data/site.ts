@@ -8,7 +8,7 @@ export const profile = {
   tagline: "Computer engineer & concert pianist",
   intro:
     "Growing up, classical music and maths were my daily bread — no wonder I ended up with degrees in Piano Performance and Computer Engineering. I build data systems, research generative models for music, and still can't walk past a piano.",
-  location: "Zürich · Boston · Florence",
+  location: "Zürich, Switzerland",
   email: "rebeccaceccatelli@gmail.com",
   links: {
     linkedin: "https://www.linkedin.com/in/rebeccaceccatelli/",
@@ -34,9 +34,9 @@ export type Role = { org: string; place: string; role: string; when: string; tex
 
 export const experience: Role[] = [
   {
-    org: "Swiss Life", place: "Zürich, Switzerland", role: "Quant Developer · Working Student", when: "Feb 2025 — Present",
-    text: "Developing and maintaining efficient SQL queries and Airflow pipelines to streamline data workflows. Setting up and optimising infrastructure for Azure servers and the data lake, improving data accessibility with thorough documentation and version control. Contributed to a successful data-provider migration.",
-    tags: ["SQL", "Airflow", "Azure"],
+    org: "Swiss Life", place: "Zürich, Switzerland", role: "Quant Developer · Part-time", when: "Feb 2025 — Jan 2026, Oct 2026 — Present",
+    text: "Financial Engineering team at Swiss Life Asset Managers. Data pipelines for index, macroeconomic and fundamental data on Spark and Delta Lake, and a successful data-provider migration. Full-stack internal tools: a platform for Fixed Income portfolio managers, an ESG analysis tool and an LLM-powered data-extraction application. Building and training in-house financial LLMs that extract sentiment from news to predict asset returns. Paused for the thesis research stay at MIT.",
+    tags: ["Spark", "Delta Lake", "Python", "FastAPI", "React", "TypeScript", "T-SQL", "Azure", "LLMs"],
   },
   {
     org: "Lumiphase", place: "Zürich, Switzerland", role: "Test Engineer · Working Student", when: "Mar 2024 — Aug 2024",
@@ -60,12 +60,12 @@ export const experience: Role[] = [
 
 export const research: Role[] = [
   {
-    org: "MIT Media Lab", place: "Cambridge, USA", role: "Visiting Researcher · Master’s Thesis", when: "Mar 2026 — 2026",
-    text: "Energy-Based Transformers for real-time symbolic music generation in Prof. Joe Paradiso’s Responsive Environments group: interpretable, controllable and coherent generative models inspired by brain-like energy dynamics.",
+    org: "MIT Media Lab", place: "Cambridge, USA", role: "Visiting Researcher · Master’s Thesis", when: "Feb — Oct 2026",
+    text: "Built Tonic, the first Energy-Based Transformer for symbolic music, supervised by Prof. Joseph Paradiso (MIT) and Prof. Roger Wattenhofer (ETH). It matched same-size autoregressive baselines and, in a blind listening study, was judged as musical as human-composed music. Funded by two merit-based scholarships.",
     tags: ["PyTorch", "EBMs", "Transformers"],
   },
   {
-    org: "UC Berkeley & Cornell (remote)", place: "", role: "Research Collaboration", when: "Oct 2024 —",
+    org: "UC Berkeley & Cornell (remote)", place: "", role: "Research Collaboration", when: "Oct 2024 — Oct 2025",
     text: "With Prof. Natacha Crooks (Berkeley) and Dr. Shir Cohen (Cornell): a novel decentralised oblivious storage system supporting ACID transactions.",
     tags: ["Distributed systems", "Security"],
   },
@@ -100,11 +100,14 @@ export const education: Role[] = [
 
 export const skills: { group: string; items: string[] }[] = [
   { group: "Languages", items: ["Python", "C", "C++", "Java", "TypeScript", "JavaScript", "SQL", "R", "Matlab"] },
-  { group: "ML", items: ["PyTorch", "Hugging Face Transformers", "scikit-learn", "Torchvision"] },
-  { group: "Data & Cloud", items: ["Airflow", "Azure", "Spark", "MapReduce", "Kubernetes", "Neo4j"] },
+  { group: "ML", items: ["PyTorch", "Hugging Face Transformers", "scikit-learn", "Torchvision", "Weights & Biases"] },
+  { group: "Data & Cloud", items: ["Spark", "Delta Lake", "Airflow", "Databricks", "Snowflake", "Azure", "Kubernetes", "MapReduce", "Neo4j"] },
+  { group: "Web & Backend", items: ["FastAPI", "React", "Redux"] },
 ];
 
 export const credentials = [
+  { what: "Hasler Stiftung scholarship", detail: "Merit-based, for the thesis research stay at MIT", when: "2026" },
+  { what: "Traugott und Josefine Niederberger-Kobold Stiftung scholarship", detail: "Merit-based, for the thesis research stay at MIT", when: "2026" },
   { what: "Huawei “Seeds for the Future”", detail: "100/100 · 5G, digital power, AI, cloud", when: "2022" },
   { what: "TOEFL iBT", detail: "108", when: "2022" },
   { what: "IELTS Academic", detail: "7.5 (C1)", when: "2022" },

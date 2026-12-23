@@ -31,14 +31,14 @@ const groups: { id: string; title: string; items: Role[] }[] = [
     <aside class="side">
       <div class="card glass sticky">
         <dl>
-          <div><dt>Now</dt><dd>Quant Developer, Swiss Life<br />MSc thesis, MIT Media Lab × ETH</dd></div>
+          <div><dt>Now</dt><dd>Quant Developer, Swiss Life<br />MSc Computer Science, ETH Zürich</dd></div>
           <div><dt>Based in</dt><dd>{profile.location}</dd></div>
           <div><dt>Languages</dt><dd>{languages.map((l) => <>{l}<br /></>)}</dd></div>
         </dl>
         <nav class="toc" aria-label="On this page">
           {groups.map((g) => <a href={`#${g.id}`}>{g.title}</a>)}
           <a href="#skills">Skills</a>
-          <a href="#credentials">Certifications</a>
+          <a href="#credentials">Awards &amp; certifications</a>
         </nav>
       </div>
     </aside>
@@ -76,7 +76,7 @@ const groups: { id: string; title: string; items: Role[] }[] = [
       </section>
 
       <section id="credentials" class="block">
-        <h2 class="block-title" data-reveal>Certifications &amp; tests</h2>
+        <h2 class="block-title" data-reveal>Awards, certifications &amp; tests</h2>
         <table class="creds" data-reveal>
           <tbody>
             {credentials.map((c) => (
