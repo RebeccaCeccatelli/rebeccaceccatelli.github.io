@@ -6,6 +6,7 @@ import CueThumb from "../../components/CueThumb.astro";
 import PictureCredit from "../../components/PictureCredit.astro";
 import LinkCards from "../../components/LinkCards.astro";
 import { getCueDays, md, tagCounts, slug, tint, previewsFor, coverOf } from "../../lib/cues";
+import { defaultCategory } from "../../data/site";
 
 const days = await getCueDays();
 const tags = tagCounts(days);
@@ -24,7 +25,9 @@ const months = [...new Set(entries.map((e) => e.month))].map((key) => ({
   count: entries.filter((e) => e.month === key).length,
 }));
 const PAGE = 12;
-const isFirstView = (i: number) => entries[i].month === months[0].key && i < PAGE; // newest month comes first
+// The local dev server is where categories get sorted, so it opens on everything.
+const opening = !import.meta.env.DEV && tags.some(([t]) => t === defaultCategory) ? slug(defaultCategory) : "";
+const firstView = new Set(entries.filter((e) => !opening || (e.tag && slug(e.tag) === opening)).slice(0, PAGE));
 const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
 ---
 
@@ -59,12 +62,12 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
     </section>
   )}
 
-  <section class="cues wrap" data-cues data-page={PAGE} data-newest={months[0].key}>
+  <section class="cues wrap" data-cues data-page={PAGE} data-default={opening}>
     <div class="months" role="group" aria-label="Month">
-      {months.map((m, i) => (
-        <button type="button" data-month={m.key} aria-pressed={i === 0 ? "true" : "false"}>{m.label} <span class="c num">{m.count}</span></button>
+      {months.map((m) => (
+        <button type="button" data-month={m.key} aria-pressed="false">{m.label} <span class="c num">{m.count}</span></button>
       ))}
-      <button type="button" data-month="all" aria-pressed="false">All <span class="c num">{entries.length}</span></button>
+      <button type="button" data-month="all" aria-pressed={opening ? "false" : "true"}>All <span class="c num">{entries.length}</span></button>
     </div>
 
     <form class="toolbar glass" role="search" data-form>
@@ -72,20 +75,20 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
       <label><span class="sr">Category</span>
         <select name="tag">
           <option value="">All categories</option>
-          {tags.map(([t, c]) => <option value={slug(t)}>{t} ({c})</option>)}
+          {tags.map(([t, c]) => <option value={slug(t)} selected={slug(t) === opening}>{t} ({c})</option>)}
         </select>
       </label>
       <label class="date"><span>From</span><input type="date" name="from" min={oldest} max={newest} /></label>
       <label class="date"><span>To</span><input type="date" name="to" min={oldest} max={newest} /></label>
     </form>
 
-    <div class="status small muted"><span role="status" data-count></span> <button type="button" class="link" data-clear hidden>Clear filters</button></div>
+    <div class="status small muted"><span role="status" data-count></span> <button type="button" class="link" data-all hidden>Show all categories</button> <button type="button" class="link" data-clear hidden>Clear filters</button></div>
 
     <ul class="items">
-      {entries.map((it, i) => {
+      {entries.map((it) => {
         const extra = !!(it.note || it.sub?.length || it.more.length || it.cover?.credit);
         return (
-          <li class:list={["item", { later: !isFirstView(i) }]} data-tag={it.tag ? slug(it.tag) : ""} data-date={it.iso}>
+          <li class:list={["item", { later: !firstView.has(it) }]} data-tag={it.tag ? slug(it.tag) : ""} data-date={it.iso}>
             <CueThumb preview={it.cover} tag={it.tag} />
             <div class="txt">
               <p class="head"><time class="small num" datetime={it.iso}>{it.label}</time>{it.tag && <span class="chip" data-tint={tint(it.tag)}>{it.tag}</span>}</p>
@@ -114,7 +117,8 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
 </Base>
 
 <script>
-  type State = { month: string; tag: string; from: string; to: string; q: string };
+  // auto: the opening category is showing because nothing was chosen yet.
+  type State = { month: string; tag: string; from: string; to: string; q: string; auto: boolean };
   const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   document.addEventListener("astro:page-load", () => {
@@ -124,25 +128,28 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
     const form = $<HTMLFormElement>("[data-form]");
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
     const tabs = [...root.querySelectorAll<HTMLButtonElement>("button[data-month]")];
-    const next = $<HTMLButtonElement>("[data-next]"), clear = $<HTMLButtonElement>("[data-clear]");
-    const page = Number(root.dataset.page), newest = root.dataset.newest!;
+    const next = $<HTMLButtonElement>("[data-next]"), clear = $<HTMLButtonElement>("[data-clear]"), all = $<HTMLButtonElement>("[data-all]");
+    const page = Number(root.dataset.page), opening = root.dataset.default!;
     const items = [...root.querySelectorAll<HTMLElement>(".item")].map((el) => ({ el, tag: el.dataset.tag!, date: el.dataset.date!, text: fold(el.textContent!) }));
     let limit = page, state: State;
 
-    const filtering = (s: State) => !!(s.tag || s.from || s.to || s.q);
+    const searching = (s: State) => !!(s.from || s.to || s.q);
 
     function read(): State {
       const p = new URLSearchParams(location.search), get = (k: string) => p.get(k) ?? "";
-      const s = { month: "", tag: get("tag"), from: get("from"), to: get("to"), q: get("q") };
-      const m = get("month");
-      s.month = tabs.some((t) => t.dataset.month === m) ? m : filtering(s) ? "all" : newest;
-      return s;
+      const m = get("month"), tag = get("tag");
+      const s = { month: tabs.some((t) => t.dataset.month === m) ? m : "all", tag: tag === "all" ? "" : tag, from: get("from"), to: get("to"), q: get("q"), auto: false };
+      const untouched = !["month", "tag", "from", "to", "q"].some((k) => get(k));
+      return untouched && opening ? { ...s, tag: opening, auto: true } : s;
     }
 
     function write(push: boolean) {
       const p = new URLSearchParams();
-      if (state.month !== (filtering(state) ? "all" : newest)) p.set("month", state.month);
-      for (const k of ["tag", "from", "to", "q"] as const) if (state[k]) p.set(k, state[k]);
+      if (!state.auto) {
+        if (state.month !== "all") p.set("month", state.month);
+        for (const k of ["tag", "from", "to", "q"] as const) if (state[k]) p.set(k, state[k]);
+        if (!p.size && opening) p.set("tag", "all"); // say so, or the opening category would come back
+      }
       const url = location.pathname + (p.size ? `?${p}` : "");
       if (url === location.pathname + location.search) return;
       // Keep the router's own history state, so the back button works with page transitions.
@@ -158,14 +165,16 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
       const found = inMonth(state.month), shown = new Set(found.slice(0, limit));
       items.forEach((i) => { i.el.hidden = !shown.has(i); });
       tabs.forEach((t) => {
-        t.setAttribute("aria-pressed", String(t.dataset.month === state.month));
-        t.querySelector(".c")!.textContent = String(inMonth(t.dataset.month!).length);
+        // From the opening view a tab leads to everything in that month, so that is what it counts.
+        t.setAttribute("aria-pressed", String(!state.auto && t.dataset.month === state.month));
+        t.querySelector(".c")!.textContent = String(state.auto ? items.filter((i) => t.dataset.month === "all" || i.date.startsWith(t.dataset.month!)).length : inMonth(t.dataset.month!).length);
       });
-      const strip = $(".months"), on = tabs.find((t) => t.dataset.month === state.month)!;
+      const strip = $(".months"), on = state.auto ? tabs[0] : tabs.find((t) => t.dataset.month === state.month)!;
       const [sr, tr] = [strip.getBoundingClientRect(), on.getBoundingClientRect()];
       if (tr.left < sr.left || tr.right > sr.right) strip.scrollLeft += tr.left - sr.left - (sr.width - tr.width) / 2;
       $("[data-count]").textContent = `${found.length} ${found.length === 1 ? "entry" : "entries"}${shown.size < found.length ? `, showing ${shown.size}` : ""}`;
-      clear.hidden = !filtering(state);
+      clear.hidden = !searching(state);
+      all.hidden = !state.tag;
       next.hidden = shown.size === found.length;
       $("[data-empty]").hidden = found.length > 0;
       for (const k of ["tag", "from", "to", "q"] as const) if (field(k).value !== state[k]) field(k).value = state[k];
@@ -182,9 +191,8 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
     }
 
     function set(change: Partial<State>, push = true) {
-      const was = filtering(state);
-      state = { ...state, ...change };
-      if (!("month" in change) && filtering(state) !== was) state.month = was ? newest : "all"; // filters look through every month
+      const leaving = state.auto && !("tag" in change); // months and searches cover all categories unless one was chosen
+      state = { ...state, ...change, auto: false, ...(leaving && { tag: "" }) };
       limit = page;
       write(push);
       render();
@@ -195,7 +203,8 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
     form.addEventListener("change", (e) => { const f = e.target as HTMLInputElement; if (f.name !== "q") set({ [f.name]: f.value }); });
     let timer: number | undefined;
     field("q").addEventListener("input", () => { clearTimeout(timer); timer = window.setTimeout(() => set({ q: field("q").value.trim() }, false), 150); });
-    clear.addEventListener("click", () => { clearTimeout(timer); set({ tag: "", from: "", to: "", q: "", month: newest }); field("q").focus(); });
+    clear.addEventListener("click", () => { clearTimeout(timer); set({ tag: "", from: "", to: "", q: "", month: "all" }); field("q").focus(); });
+    all.addEventListener("click", () => { set({ tag: "" }); field("tag").focus(); });
     next.addEventListener("click", () => {
       const first = limit;
       limit += page;
@@ -241,7 +250,7 @@ const [newest, oldest] = [entries[0].iso, entries.at(-1)!.iso];
   }
   .toolbar input:focus, .toolbar select:focus { border-color: var(--ink); }
   .date { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); }
-  .status { display: flex; gap: 12px; min-height: 24px; margin: 16px 4px 14px; }
+  .status { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 24px; margin: 16px 4px 14px; }
   .link { font: 500 0.85rem var(--sans); color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 
   .items { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }

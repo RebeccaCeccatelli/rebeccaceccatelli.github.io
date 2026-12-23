@@ -27,6 +27,9 @@ export const sections = [
   { href: "/curiosities/", label: "Curiosities", title: "Cabinet of Curiosities", blurb: "A running log of art, music, books and ideas I found worth passing on." },
 ] as const;
 
+/** The category the Cabinet of Curiosities opens on; "" opens on everything. */
+export const defaultCategory: string = "Art";
+
 // ── Professional ────────────────────────────────────────────────────────────
 
 export type Role = { org: string; place: string; role: string; when: string; text: string; tags?: string[] };

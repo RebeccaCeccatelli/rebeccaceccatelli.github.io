@@ -16,6 +16,7 @@ npm run build     # static site in dist/
 | Portrait on the home page | `src/assets/portrait.jpg` (replace with a ≥600×600 original) |
 | Photos with friends (Life page) | drop images into `src/assets/photos/` — file name = caption |
 | Cabinet of Curiosities (`/curiosities/`; the old `/cues/` address redirects) | `src/content/cues/YYYY-MM.yaml` (Markdown text) |
+| The category it opens on | `defaultCategory` in `src/data/site.ts` (the local dev server always opens on everything) |
 | Full articles (the future blog) | `src/content/notes/<slug>.md`, see `_example.md` |
 | Lead the dance (`/dance/`, linked from Home and Music) | `src/pages/dance.astro`, `src/scripts/dance.js` |
 | Colours, type, glass styles | `src/styles/global.css` |
