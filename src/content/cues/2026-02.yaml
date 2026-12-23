@@ -30,7 +30,7 @@ days:
   - date: 2026-02-09
     label: "Feb 9"
     items:
-      - tag: "Miscellaneous"
+      - tag: "Geopolitics"
         text: "[Just an article on hidden secrets in Switzerland](https://www.reddit.com/r/zurich/comments/1f4a6rd/best_hidden_secrets_in_switzerland/)"
       - tag: "Art"
         text: "[Torii Kotondo - Snowstorm](https://www.reddit.com/r/museum/comments/1qztg27/torii_kotondo_snowstorm_ca_192226/)"
@@ -98,7 +98,7 @@ days:
   - date: 2026-02-27
     label: "Feb 27"
     items:
-      - tag: "Miscellaneous"
+      - tag: "Music"
         text: "[Dan Tepfer,](https://dantepfer.com/) French-American jazz pianist and composer. I got to meet and listen to this guy playing. He’s a bit of an extravagant person, and not everyone around me liked him, but I appreciated his directness and transparency, in addition to the fact that he’s undoubtedly a great pianist. He does these performances interacting live with algorithmic music that he himself has coded. It’s not generative music, it’s purely deterministic and I have to admit that seeing the rules of counterpoint so clearly encoded and realized by an algorithm is quite satisfying. It sounds surprisingly good, too."
         sub:
           - text: "[Natural Machines](https://youtu.be/vNIwR2tsHtY?si=K0YrVDzWNGoeIe-p)"
