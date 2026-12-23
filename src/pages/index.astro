@@ -3,10 +3,15 @@ import { Image } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import portrait from "../assets/portrait.jpg";
 import { profile, sections } from "../data/site";
-import { getCueDays, md, tint } from "../lib/cues";
+import { getCueDays, md, tint, previewsFor, coverOf } from "../lib/cues";
 
 const days = await getCueDays();
-const latest = days.slice(0, 6).flatMap((d) => d.items.map((i) => ({ ...i, label: d.label }))).filter((i) => i.tag).slice(0, 3);
+const latest = days
+  .slice(0, 8)
+  .flatMap((d) => d.items.map((i) => ({ ...i, label: d.label, cover: coverOf(previewsFor(i))?.image })))
+  .filter((i) => i.tag)
+  .sort((a, b) => Number(!!b.cover) - Number(!!a.cover))
+  .slice(0, 3);
 ---
 
 <Base fluid="full">
@@ -60,6 +65,7 @@ const latest = days.slice(0, 6).flatMap((d) => d.items.map((i) => ({ ...i, label
       <div class="latest">
         {latest.map((i, k) => (
           <article class="card glass cue" data-reveal style={`--d:${k * 90}ms`}>
+            {i.cover && <img class="cover" src={i.cover} alt="" loading="lazy" decoding="async" />}
             <div class="meta"><span class="chip" data-tint={tint(i.tag!)}>{i.tag}</span><span class="small muted">{i.label}</span></div>
             <p class="clamp" set:html={md(i.text)} />
           </article>
@@ -126,6 +132,8 @@ const latest = days.slice(0, 6).flatMap((d) => d.items.map((i) => ({ ...i, label
 
   .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 36px; }
   .latest { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+  .cue .cover { width: calc(100% + 2 * clamp(20px, 2.6vw, 30px)); max-width: none; margin: calc(-1 * clamp(20px, 2.6vw, 30px)) calc(-1 * clamp(20px, 2.6vw, 30px)) 18px; aspect-ratio: 16 / 9; object-fit: cover; object-position: center 15%; }
+  .cue { overflow: hidden; }
   .cue .meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
   .cue p { color: var(--ink-2); font-size: 0.97rem; }
   .clamp { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }

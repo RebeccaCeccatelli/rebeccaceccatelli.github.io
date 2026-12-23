@@ -1,0 +1,52 @@
+---
+import { slug, tint, type Preview } from "../lib/cues";
+interface Props { preview?: Preview; tag?: string }
+const { preview, tag = "Miscellaneous" } = Astro.props;
+
+// Line icons for the most frequent topics; the others use an italic initial.
+const ICONS: Record<string, string> = {
+  art: '<rect x="4" y="5" width="24" height="22" rx="1.5"/><rect x="8" y="9" width="16" height="14"/><path d="m8 20 5-5 4 4 3-3 4 4"/>',
+  photography: '<rect x="4" y="9" width="24" height="17" rx="3"/><path d="m11 9 2-3h6l2 3"/><circle cx="16" cy="17.5" r="5"/>',
+  cinema: '<rect x="4" y="7" width="24" height="18" rx="2"/><path d="M9 7v18M23 7v18M4 13h5M4 19h5M23 13h5M23 19h5"/>',
+  tv: '<rect x="4" y="9" width="24" height="16" rx="2"/><path d="m11 4 5 5 5-5"/>',
+  music: '<path d="M12 23V8l13-3v15"/><circle cx="9" cy="23" r="3"/><circle cx="22" cy="20" r="3"/>',
+  literature: '<path d="M16 9c-3-2.500-7-3-12-3v18c5 0 9 .5 12 3 3-2.500 7-3 12-3V6c-5 0-9 .5-12 3zM16 9v18"/>',
+  poetry: '<path d="M6 27C8 15 15 6 27 5c0 11-7 17-17 17M6 27l12-13"/>',
+  architecture: '<path d="M4 27h24M6 27V13M12 27V13M20 27V13M26 27V13M4 13h24L16 5z"/>',
+  websites: '<circle cx="16" cy="16" r="11"/><path d="M5 16h22M16 5c4 4 4 18 0 22M16 5c-4 4-4 18 0 22"/>',
+};
+ICONS.jazz = ICONS.music;
+const icon = ICONS[slug(tag)];
+---
+
+{preview ? (
+  <a class="th" href={preview.url} target="_blank" rel="noopener" aria-label={`Open ${preview.title ?? "link"}${preview.site ? ` (${preview.site})` : ""}`}>
+    <span class="box"><img src={preview.image} alt="" width="320" height="240" loading="lazy" decoding="async" /></span>
+    {preview.site && <span class="src">{preview.site}</span>}
+  </a>
+) : (
+  <span class="th" aria-hidden="true">
+    <span class="box tile" data-tint={tint(tag)}>
+      {icon ? <svg viewBox="0 0 32 32" set:html={icon} /> : <span class="initial">{tag[0]}</span>}
+    </span>
+  </span>
+)}
+
+<style>
+  .th { display: grid; gap: 6px; min-width: 0; text-decoration: none; }
+  .box { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: var(--paper-2); box-shadow: 0 0 0 1px var(--line); transition: box-shadow 0.5s var(--ease); }
+  img { width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
+  a.th:hover .box { box-shadow: 0 0 0 1px var(--line-2), var(--shadow-lift); }
+  a.th:hover img { transform: scale(1.04); }
+  .src { font-size: 0.72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile { background: color-mix(in srgb, var(--tint) 22%, #fffaf2); color: color-mix(in srgb, var(--tint) 60%, var(--ink)); }
+  .tile[data-tint="0"] { --tint: var(--caramel); }
+  .tile[data-tint="1"] { --tint: var(--sage); }
+  .tile[data-tint="2"] { --tint: var(--dusk); }
+  .tile[data-tint="3"] { --tint: var(--clay); }
+  .tile[data-tint="4"] { --tint: var(--blush); }
+  .tile[data-tint="5"] { --tint: var(--olive); }
+  svg { width: 34%; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+  .initial { font: italic 400 3rem/1 var(--serif); opacity: 0.75; }
+  @media (max-width: 760px) { .box { aspect-ratio: 1; border-radius: 12px; } .initial { font-size: 2.2rem; } }
+</style>

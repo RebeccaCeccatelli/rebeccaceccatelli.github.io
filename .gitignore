@@ -4,3 +4,6 @@ dist/
 .DS_Store
 *.log
 .env*
+__pycache__/
+# full-size originals behind public/previews (never publish)
+previews-cache/
