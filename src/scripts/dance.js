@@ -74,9 +74,9 @@ function tube(g, P, w, u) {
   g.beginPath(); g.arc(P[n - 1].x, P[n - 1].y, (w[n - 1] * u) / 2, 0, 7); g.fill();
 }
 const LEG = 0.94; // length of thigh and shin, 1 = as first drawn
-/** Draws her on g and returns her leading hand. d.nod and d.head, 0–1: how far chest and head bow to the viewer. */
+/** Draws her on g and returns her leading hand. d.nod, d.head, 0–1: how far chest and head bow to the viewer; d.front: head turned to the viewer; d.cock: its tilt. */
 function figure(g, j, d, u, now) {
-  const dir = (o, a, l) => dirS(o, a, l, d, u), h = { x: d.x, y: d.y }, t = j[4], nod = d.nod ?? 0, low = d.head ?? 0, side = d.f * (1 - low), sh = dir(h, 180 - t, 44 * (1 - nod * 0.46));
+  const dir = (o, a, l) => dirS(o, a, l, d, u), h = { x: d.x, y: d.y }, t = j[4], nod = d.nod ?? 0, low = d.head ?? 0, front = d.front ?? 0, side = d.f * (1 - Math.max(low, front)), bun = (6.4 - low * 2 + front * (1 - low) * 3) * u, sh = dir(h, 180 - t, 44 * (1 - nod * 0.46));
   const body = g.createLinearGradient(0, h.y - 80 * u, 0, h.y + 100 * u);
   body.addColorStop(0, "#5f4138"); body.addColorStop(0.42, "#8a6055"); body.addColorStop(1, "#c4968a");
   const bodice = g.createLinearGradient(sh.x, sh.y, h.x, h.y);
@@ -108,7 +108,7 @@ function figure(g, j, d, u, now) {
     }
   };
   arm(7, -1); leg(2, -1); tutu(Math.PI, Math.PI * 2); leg(0, 1);
-  const mid = { x: (h.x + sh.x) / 2 - d.f * 1.2 * u, y: (h.y + sh.y) / 2 + 3 * u }, col = dir(sh, 180 - t * 0.6, 3), nk = dir(sh, 180 - t * 0.4, 14 * (1 - low)), hd = dir(sh, 180 - t * 0.25, 24 * (1 - low * 1.2));
+  const mid = { x: (h.x + sh.x) / 2 - d.f * 1.2 * u, y: (h.y + sh.y) / 2 + 3 * u }, col = dir(sh, 180 - t * 0.6, 3), nk = dir(sh, 180 - t * 0.4, 14 * (1 - low)), hd = dir(sh, 180 - t * 0.25 - (d.cock ?? 0), 24 * (1 - low * 1.2));
   g.fillStyle = body;
   tube(g, [{ x: h.x, y: h.y + 5 * u }, mid, lerp(mid, sh, 0.6), col], [15, 11, 14.6, 9], u); tube(g, [col, lerp(col, nk, 0.5), nk, lerp(nk, hd, 0.5)], [9, 5.4, 4.6, 5], u);
   g.fillStyle = bodice; tube(g, [{ x: h.x, y: h.y + 5 * u }, mid, lerp(mid, sh, 0.6), lerp(mid, sh, 0.86)], [15.4, 11.4, 15, 13.4], u);
@@ -116,7 +116,7 @@ function figure(g, j, d, u, now) {
   const face = () => {
     g.fillStyle = body; g.beginPath(); g.ellipse(hd.x + side * 1.2 * u, hd.y + (0.6 + low * 2.4) * u, 5.5 * u, (7.6 - low * 1.4) * u, -side * 0.16, 0, 7); g.fill();
     const hair = g.createRadialGradient(hd.x, hd.y - 3 * u, 0, hd.x, hd.y, 12 * u); hair.addColorStop(0, "#4b322b"); hair.addColorStop(1, "#5f4138"); g.fillStyle = hair;
-    g.beginPath(); g.ellipse(hd.x - side * 1.3 * u, hd.y - (2.2 - low * 1.6) * u, 5.7 * u, 6.4 * u, side * 0.35, 0, 7); g.fill(); g.beginPath(); g.arc(hd.x - side * 6 * u, hd.y - (6.4 - low * 2) * u, 3.7 * u, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(hd.x - side * 1.3 * u, hd.y - (2.2 - low * 1.6) * u, 5.7 * u, 6.4 * u, side * 0.35, 0, 7); g.fill(); g.beginPath(); g.arc(hd.x - side * 6 * u, hd.y - bun, 3.7 * u, 0, 7); g.fill();
   };
   face();
   if (!nod && !low) return arm(5, 1);
@@ -124,7 +124,7 @@ function figure(g, j, d, u, now) {
   g.globalAlpha = Math.min(1, nod * 2); arm(7, -1); g.globalAlpha = 1;
   const hand = arm(5, 1);
   g.globalAlpha = Math.min(1, low * 1.5); face();
-  g.globalAlpha = low * 0.6; g.strokeStyle = "#b58a7a"; g.lineWidth = 0.9 * u; g.beginPath(); g.arc(hd.x - side * 6 * u, hd.y - (6.4 - low * 2) * u, 3.7 * u, 0, 7); g.stroke(); g.globalAlpha = 1;
+  g.globalAlpha = low * 0.6; g.strokeStyle = "#b58a7a"; g.lineWidth = 0.9 * u; g.beginPath(); g.arc(hd.x - side * 6 * u, hd.y - bun, 3.7 * u, 0, 7); g.stroke(); g.globalAlpha = 1;
   return hand;
 }
 
@@ -242,10 +242,15 @@ export function startDance(root, visit = null) {
       [0.36, 19, [46, -34, -46, 34, 0, 46, 16, -46, -16]], [0.7, -7, [3, 2, -3, -2, 0, 112, 132, -112, -132]]] },
     turns: { lasts: 74, spins: 2, steady: true, keys: [ // travelling turns, feet together
       [0.16, -4, [5, 2, -5, -2, 0, 66, 104, -66, -104]], [0.84, -4, [5, 2, -5, -2, 0, 66, 104, -66, -104]]] },
-    bow: { lasts: 200, steady: true, keys: [ // révérence to the audience: arms open, one foot slides behind; last two: chest and head going down
-      [0.16, -5, [4, 1, -5, -2, 0, 128, 148, -128, -148], 0, 0], [0.42, 15, [34, -26, -34, 40, 0, 78, 66, -78, -66], 0.95, 0.92],
-      [0.7, 17, [36, -28, -36, 42, 0, 72, 58, -72, -58], 1, 1], [0.86, 4, [12, -6, -14, 10, 0, 68, 58, -68, -58], 0.2, 0.75],
-      [1, 0, [3, 1, -6, -9, 0, 56, 50, -56, -50], 0, 0]] }, // she stays standing
+    // After the joints: how far chest and head go down, the head's tilt, and how much it faces the viewer.
+    bow: { lasts: 200, steady: true, keys: [ // révérence to the audience: arms open, one foot slides behind
+      [0.16, -5, [4, 1, -5, -2, 0, 128, 148, -128, -148], 0, 0, 0, 1], [0.42, 15, [34, -26, -34, 40, 0, 78, 66, -78, -66], 0.95, 0.92, 0, 1],
+      [0.7, 17, [36, -28, -36, 42, 0, 72, 58, -72, -58], 1, 1, 0, 1], [0.86, 4, [12, -6, -14, 10, 0, 68, 58, -68, -58], 0.2, 0.75, 0, 1],
+      [1, 0, [3, 1, -6, -9, 0, 56, 50, -56, -50], 0, 0, 0, 1]] }, // she stays standing
+    wave: { lasts: 88, steady: true, keys: [ // a quick goodbye, from the forearm
+      [0, 0, [3, 1, -6, -9, 0, 56, 50, -56, -50], 0, 0, 0, 1], [0.24, 1, [2, 1, -15, 3, -2, 84, 160, -38, -22], 0, 0, 6, 1],
+      ...[203, 156, 203, 156, 200].map((q, i) => [0.37 + i * 0.12, 1, [2, 1, -16, 4, -3, 86, q, -36, -20], 0, 0, 7, 1]),
+      [1, 1, [2, 1, -16, 4, -3, 84, 176, -36, -20], 0, 0, 7, 1]] },
   };
   /** Pirouettes while the pointer rests: bend, turn on one leg, finish softly, breathe. */
   function pirouette(n, side) {
@@ -263,31 +268,31 @@ export function startDance(root, visit = null) {
   const painting = () => (m?.steady || gap?.steady ? handOf(J, D, S) : handOf(K, E, S)); // while she spins, the ribbon follows her place, not her circling hand
   function begins(name, at, n = 2 + (Math.random() < 0.4), s = (side = -side)) {
     if (keeping() && !frozen) acts.push([at, name, n, s]); // a long rest is one pirouette in the replay
-    frozen = name === "idle" || name === "bow";
+    frozen = name === "idle" || name === "bow" || name === "wave";
     m = { ...(name === "idle" ? pirouette(n, s) : MOVES[name]), name, i: 0, way: D.ft || 1 }; changed = true;
   }
   function ends() { m = null; changed = true; }
   function overlay() {
     if (m && ++m.i >= m.lasts) { cool = m.idle ? 0 : m.name === "jete" ? 110 : 45; ends(); }
     if (!m && !gap && !changed) { K = J; E = D; return; }
-    let now = [...J, 0, D.f, D.tilt, D.fl], nod = 0, head = 0;
+    let now = [...J, 0, D.f, D.tilt, D.fl], nod = 0, head = 0, cock = 0, front = 0;
     if (m) {
       const u = m.i / m.lasts, all = [[0, 0, J], ...m.keys, [1, 0, J]], i = all.findIndex((q) => q[0] >= u), a = all[i - 1], z = all[i];
       const t = (u - a[0]) / (z[0] - a[0]), w = t * t * (3 - 2 * t), air = Math.sin(u * Math.PI);
       const deep = (n) => (a[n] ?? 0) + ((z[n] ?? 0) - (a[n] ?? 0)) * w;
-      nod = deep(3); head = deep(4);
+      nod = deep(3); head = deep(4); cock = deep(5); front = deep(6);
       let face = D.f + (m.way - D.f) * Math.min(1, u * 7, (1 - u) * 7); // she keeps facing one way until it is done
       if (m.spins) {
         const q = Math.max(0, Math.min(1, (u - (m.from ?? 0)) / ((m.to ?? 1) - (m.from ?? 0)))), r = q - (Math.sin(q * Math.PI * 2) / (Math.PI * 2)) * 0.7;
         face = m.way * Math.cos(r * m.spins * Math.PI * 2);
       }
-      now = [...J.map((_, n) => a[2][n] + (z[2][n] - a[2][n]) * w), a[1] + (z[1] - a[1]) * w, face, D.tilt * (m.name === "bow" ? Math.max(0, 1 - u * 6) : 1 - air * 0.7), Math.max(D.fl, air * (m.name === "plie" ? 0.35 : 0.8))];
+      now = [...J.map((_, n) => a[2][n] + (z[2][n] - a[2][n]) * w), a[1] + (z[1] - a[1]) * w, face, D.tilt * (m.name === "wave" ? 0 : m.name === "bow" ? Math.max(0, 1 - u * 6) : 1 - air * 0.7), Math.max(D.fl, air * (m.name === "plie" || m.name === "wave" ? 0.35 : 0.8))];
     }
     // Whenever a move starts, stops or is interrupted, the difference melts away instead of snapping.
     if (changed) { gap = (out0 ?? [...J, 0, D.f, D.tilt, D.fl]).map((v, n) => v - now[n]); gap.steady = !m && last === "steady"; age = 0; changed = false; }
     if (gap) { const a = age++ * 0.26, k = (1 + a) * Math.exp(-a); now = now.map((v, n) => v + gap[n] * k); if (k < 0.004) gap = null; }
     last = m?.steady ? "steady" : ""; out0 = m || gap ? now : null;
-    K = now.slice(0, 9); E = { ...D, y: D.y + now[9] * S, f: now[10], tilt: now[11], fl: now[12], nod, head };
+    K = now.slice(0, 9); E = { ...D, y: D.y + now[9] * S, f: now[10], tilt: now[11], fl: now[12], nod, head, cock, front };
   }
   // What the pointer is doing decides the move: resting, circling, sweeping sideways, dropping down.
   let last = "", lx = 0, ly = 0, pvx = 0, pvy = 0, rest = 0, wound = 0, fell = 0;
@@ -363,7 +368,11 @@ export function startDance(root, visit = null) {
   function advance(now) {
     let at = now - t0;
     if (mode === "print") return;
-    if (mode === "bow") { step(tx, ty); D.ft = m.way; overlay(); if (!m) print(); return; }
+    if (mode === "bow") { step(tx, ty); D.ft = m.way; const was = m.name; overlay(); if (m) return;
+      if (was !== "bow") return print();
+      const way = D.ft; begins("wave"); m.way = way; if (brief) m.lasts = 62;
+      return overlay(); // at once, or her head would turn aside for a frame
+    }
     if (mode === "demo") { const q = demo((now - start) / 1000); tx = q.x; ty = q.y; }
     if (mode === "replay") {
       const e = (now - rp) * rate; let k = ri;
@@ -493,10 +502,11 @@ export function startDance(root, visit = null) {
   function replay(lasting) {
     wipe(); ri = 0; nextAct = 0; tx = rec[0][1] * W; ty = rec[0][2] * H; calm(); rate = Math.max(1, rec[rec.length - 1][0] / lasting); rp = performance.now(); mode = "replay";
   }
-  /** The end of a dance: a bow, then the print. A second press skips the bow. */
+  /** The end of a dance: a bow and a wave, then the print. A second press skips them. */
+  let brief = false;
   function finish(quick) {
     if (still || !dancer || !rec.length) return print();
-    mode = "bow"; begins("bow"); if (quick) m.lasts = 130;
+    mode = "bow"; brief = !!quick; begins("bow"); if (brief) m.lasts = 122;
     // close to an edge she glides in, so all of her is seen
     tx = Math.max(140 * S, Math.min(W - 140 * S, tx)); ty = Math.max(60 * S, Math.min((film ? (film.set.top / film.sheet.height / film.set.zoom) * H : H) - 220 * S, ty));
     if (film) film.bow = performance.now(); // and above the closing lines
@@ -580,7 +590,7 @@ export function startDance(root, visit = null) {
     g.restore();
   }
   function shoot(now) {
-    const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, whole = rec[rec.length - 1][0] / rate + 700 + (dancer && !still ? MOVES.bow.lasts * 16.6 : 0);
+    const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, whole = rec[rec.length - 1][0] / rate + 700 + (dancer && !still ? (MOVES.bow.lasts + MOVES.wave.lasts) * 16.6 : 0);
     const { u, rim, a, b, x, y, top, zoom } = film.set, since = film.bow || film.shown, lines = since ? Math.max(0, Math.min(1, (now - since - 300) / 900)) : 0;
     $("progress").value = Math.min(1, (film.shown ? whole + now - film.shown : now - rp) / (whole + HOLD));
     if (!film.shown) {
