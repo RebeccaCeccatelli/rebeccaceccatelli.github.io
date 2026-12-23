@@ -2,6 +2,8 @@
 // startDance(root) runs the piece inside root and returns a function that stops everything
 // (animation, listeners, sound). Nothing is stored or sent: the recording lives in memory only.
 
+import { extension, filmType, frameSize, roll } from "./film.js";
+
 // Dawn colours, close neighbours so any two blend cleanly.
 const COL = [[190, 112, 108], [214, 148, 120], [204, 166, 106], [152, 166, 134], [112, 142, 174], [138, 122, 170], [178, 116, 146]];
 const mix = (u) => { const n = COL.length, i = Math.floor(u), k = u - i, a = COL[((i % n) + n) % n], b = COL[(((i + 1) % n) + n) % n]; return a.map((v, q) => Math.round(v + (b[q] - v) * k)); };
@@ -130,28 +132,28 @@ export function startDance(root, visit = null) {
   const BLOB = COL.map((q) => spot(128, [[0, `rgba(${q},1)`], [0.45, `rgba(${q},.42)`], [1, `rgba(${q},0)`]]));
   const LIGHT = spot(256, [[0, "rgba(255,252,244,1)"], [0.5, "rgba(255,250,240,.45)"], [1, "rgba(255,250,240,0)"]]);
 
-  let W, H, S, dpr;
+  let W, H, S, dpr, fine = 0; // fine: pixels per point while filming, so the video is sharp on any screen
   function size() {
     const old = W && P.width ? canvas(P.width, P.height) : null;
     if (old) old.getContext("2d").drawImage(P, 0, 0);
-    W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); S = Math.max(0.72, Math.min(1.35, Math.min(W, H) / 620));
+    W = innerWidth; H = innerHeight; dpr = fine || Math.min(devicePixelRatio || 1, 2); S = Math.max(0.72, Math.min(1.35, Math.min(W, H) / 620));
     for (const k of [P, T]) { k.width = W * dpr; k.height = H * dpr; k.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0); }
     if (old) p.drawImage(old, 0, 0, W, H);
   }
   size();
 
   // ── sound: a soft struck string ───────────────────────────────────────────
-  let ac, out, on = false;
+  let ac, out, bus, mouth, on = false, film = null; // film: a video being made
   function audio() {
     if (!ac) {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       out = ac.createDynamicsCompressor();
-      const g = ac.createGain(); g.gain.value = 0.5; out.connect(g).connect(ac.destination);
+      bus = ac.createGain(); bus.gain.value = 0.5; mouth = ac.createGain(); out.connect(bus).connect(mouth).connect(ac.destination);
     }
     return ac.resume();
   }
   function ring(n, v) {
-    if (!on || !ac) return;
+    if (!(on || film) || !ac) return;
     const t = ac.currentTime, f = 440 * 2 ** ((n - 69) / 12), len = 1.1 + (90 - n) / 28;
     [[1, 1], [2, 0.42], [3, 0.16], [4.02, 0.08]].forEach(([m, a]) => {
       const o = ac.createOscillator(), g = ac.createGain();
@@ -380,22 +382,24 @@ export function startDance(root, visit = null) {
     // With reduced motion the opening picture stays still; she moves only when led.
     if (still && mode === "demo") acc = 0;
     else { while (acc >= 16.6) { advance(now); acc -= 16.6; } draw(now); }
+    if (film?.reel) shoot(now);
     raf = requestAnimationFrame(frame);
   }
   const picture = () => { for (let i = 0; i < 520; i++) { const n = start + i * 16.6; advance(n); draw(n); } lastN = 0; };
   if (still && !visit) picture();
-  listen(window, "resize", () => { size(); if (still && mode === "demo") { wipe(); picture(); } });
+  listen(window, "resize", () => { size(); if (film?.reel) { halt(); clearTimeout(film.again); film.again = setTimeout(action, 400); } if (still && mode === "demo") { wipe(); picture(); } });
   if (!document.hidden) raf = requestAnimationFrame(frame);
 
   // Pause in a hidden tab; the clocks skip the time away.
   let away = document.hidden ? performance.now() : 0;
   listen(document, "visibilitychange", () => {
-    if (document.hidden) { away = performance.now(); cancelAnimationFrame(raf); ac?.suspend(); return; }
+    if (document.hidden) { away = performance.now(); cancelAnimationFrame(raf); ac?.suspend(); if (film) halt(); return; }
     if (!away) return;
     const gone = performance.now() - away;
     away = 0; t0 += gone; rp += gone; start += gone; lastN += gone; idleAt += gone; prev = performance.now();
-    if (on) ac?.resume();
+    if (on || film) ac?.resume();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    if (film?.ready) action(); // a video cannot have a hole in it: film it again from the top
   });
 
   // ── the print: the same dance, smoothed, centred and re-woven at full size ──
@@ -468,22 +472,73 @@ export function startDance(root, visit = null) {
     g.fillStyle = "#7a6a5b"; g.font = "27px Inter,system-ui,sans-serif"; g.fillText(facts, cx, h - 46);
     s.setAttribute("aria-label", title + ": " + facts);
   }
+  /** Dance the recording again from its start, in at most lasting ms. */
+  function replay(lasting) {
+    wipe(); ri = 0; nextAct = 0; tx = rec[0][1] * W; ty = rec[0][2] * H; calm(); rate = Math.max(1, rec[rec.length - 1][0] / lasting); rp = performance.now(); mode = "replay";
+  }
   function finish() {
     fresh = false;
-    day = new Date(); compose();
+    if (film) film.shown = performance.now(); // the print is ready, it ends the video
+    else { day = new Date(); compose(); }
     $("play").disabled = !rec.length;
-    mode = "print"; $("print").classList.add("on"); root.classList.add("printed"); $("play").focus();
+    mode = "print"; $("print").classList.add("on"); root.classList.add("printed"); if (!film) $(type ? "film" : "save").focus();
   }
   /** The print as a PNG, once its lettering is in the right fonts. */
   async function save() {
     if (!lettered) await letters;
     if (stopped || mode !== "print") return;
     const blob = await new Promise((done) => $("sheet").toBlob(done, "image/png"));
-    if (!blob || stopped) return;
+    if (blob && !stopped) keep(blob, "png");
+  }
+  function keep(blob, ending) {
     const two = (n) => String(n).padStart(2, "0"), url = URL.createObjectURL(blob);
-    Object.assign(document.createElement("a"), { href: url, download: `your-visit-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.png` }).click();
+    Object.assign(document.createElement("a"), { href: url, download: `your-visit-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.${ending}` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
+
+  // ── the video: the replay filmed as it plays, then the print ──────────────
+  const type = filmType(), HOLD = 3400; // ms on the print
+  function startFilm() {
+    if (film || !rec.length) return;
+    const awake = audio(); // while the click still counts
+    film = { sheet: canvas(2, 2) }; root.classList.add("filming"); $("problem").textContent = ""; $("progress").value = 0; $("cancel").focus();
+    const mine = film;
+    Promise.all([awake, letters]).then(() => { if (film === mine && !stopped) { film.ready = true; if (!document.hidden) action(); } }).catch(() => { if (film === mine) wrap("This browser could not make the video. You can save the image instead."); });
+  }
+  function action() {
+    if (!film?.ready || document.hidden || stopped) return;
+    halt();
+    const [w, h] = frameSize(W, H);
+    film.sheet.width = w; film.sheet.height = h; film.shown = 0;
+    fine = w / W; size(); close(); replay(20000);
+    mouth.gain.value = on ? 1 : 0; // the video always has the notes; the room only if sound is on
+    film.tape = ac.createMediaStreamDestination(); bus.connect(film.tape);
+    shoot(performance.now());
+    try { film.reel = roll(film.sheet, film.tape.stream, type); } catch { wrap("This browser could not make the video. You can save the image instead."); }
+  }
+  function shoot(now) {
+    const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, whole = rec[rec.length - 1][0] / rate + 700;
+    $("progress").value = Math.min(1, (film.shown ? whole + now - film.shown : now - rp) / (whole + HOLD));
+    if (!film.shown) { g.globalAlpha = 1; g.fillStyle = "#f6f1e7"; g.fillRect(0, 0, w, h); g.drawImage(P, 0, 0, w, h); g.drawImage(T, 0, 0, w, h); return; }
+    const s = $("sheet"), edge = Math.min(w, h) * 0.045, rim = edge * 0.3, k = Math.min((w - edge * 2) / s.width, (h - edge * 2) / s.height), a = s.width * k, b = s.height * k;
+    g.globalAlpha = now - film.shown > 700 ? 1 : 0.09;
+    g.fillStyle = "#e4d8c6"; g.fillRect(0, 0, w, h); g.fillStyle = "#fffdf8"; g.fillRect((w - a) / 2 - rim, (h - b) / 2 - rim, a + rim * 2, b + rim * 2); g.drawImage(s, (w - a) / 2, (h - b) / 2, a, b);
+    g.globalAlpha = 1;
+    if (now - film.shown > HOLD) {
+      const mine = film, reel = film.reel; film.reel = null; film.ready = false;
+      reel.cut().then((blob) => { if (film === mine) { wrap(); keep(blob, extension(type)); } }).catch(() => { if (film === mine) wrap("The video could not be finished. You can try again, or save the image."); });
+    }
+  }
+  /** Drop what has been filmed so far. */
+  function halt() { film.reel?.drop(); film.reel = null; if (film.tape) { bus.disconnect(film.tape); film.tape = null; } }
+  function wrap(problem = "") {
+    halt(); clearTimeout(film.again); film = null; mouth && (mouth.gain.value = 1); fine = 0; size();
+    root.classList.remove("filming"); $("problem").textContent = problem;
+    if (mode !== "print") { mode = "print"; $("print").classList.add("on"); root.classList.add("printed"); }
+    $("film").focus();
+  }
+  if (type) { listen($("film"), "click", startFilm); listen($("cancel"), "click", () => film && wrap()); }
+  else { $("film").hidden = true; $("save").classList.add("strong"); }
 
   // ── controls ──────────────────────────────────────────────────────────────
   const label = () => { $("sound").textContent = on ? "Sound on" : "Sound off"; $("sound").setAttribute("aria-pressed", on); };
@@ -496,8 +551,7 @@ export function startDance(root, visit = null) {
   });
   listen($("play"), "click", () => {
     if (!rec.length) return;
-    on = true; audio().catch(() => {}); label(); close(); wipe();
-    ri = 0; nextAct = 0; tx = rec[0][1] * W; ty = rec[0][2] * H; calm(); rate = Math.max(1, rec[rec.length - 1][0] / 30000); rp = performance.now(); mode = "replay";
+    on = true; audio().catch(() => {}); label(); close(); replay(30000);
   });
   listen($("save"), "click", save);
   listen($("again"), "click", () => {
@@ -518,6 +572,7 @@ export function startDance(root, visit = null) {
   return function stop() {
     if (stopped) return;
     stopped = true; on = false;
+    if (film) { halt(); clearTimeout(film.again); film = null; }
     cancelAnimationFrame(raf); clearTimeout(hint); off.abort();
     ac?.close().catch(() => {});
     M.length = 0; trail = []; rec = []; notes = [];

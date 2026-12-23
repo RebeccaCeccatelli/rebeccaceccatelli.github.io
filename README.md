@@ -19,6 +19,7 @@ npm run build     # static site in dist/
 | The category it opens on | `defaultCategory` in `src/data/site.ts` (the local dev server always opens on everything) |
 | Full articles (the future blog) | `src/content/notes/<slug>.md`, see `_example.md` |
 | Lead the dance (`/dance/`, linked from Home and Music) | `src/pages/dance.astro`, `src/scripts/dance.js` |
+| Lead the dance: moves, print and video | `src/scripts/dance.js`, `src/scripts/film.js` (records in the browser, MP4 where possible, otherwise WebM) |
 | The first 30 seconds of a visit, offered back as a dance | `src/scripts/visit.js` (recording, in memory only), `visit-card.js`, `visit-dance.js`; on the dev server `/?visit=10` shortens them |
 | Colours, type, glass styles | `src/styles/global.css` |
 | Liquid mouse effect (WebGL fluid) | `src/scripts/fluid.ts` · per-page strength via `fluid="full|soft|subtle"` on `<Base>` |
