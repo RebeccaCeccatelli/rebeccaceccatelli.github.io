@@ -5,7 +5,7 @@
 
 export const profile = {
   name: "Rebecca Ceccatelli",
-  tagline: "Computer engineer & concert pianist",
+  tagline: "AI & Data Engineer - Musician",
   intro:
     "Growing up, classical music and maths were my daily bread — no wonder I ended up with degrees in Piano Performance and Computer Engineering. I build data systems, research generative models for music, and still can't walk past a piano.",
   location: "Zürich, Switzerland",
