@@ -498,7 +498,7 @@ export function startDance(root, visit = null) {
     if (still || !dancer || !rec.length) return print();
     mode = "bow"; begins("bow"); if (quick) m.lasts = 130;
     // close to an edge she glides in, so all of her is seen
-    tx = Math.max(140 * S, Math.min(W - 140 * S, tx)); ty = Math.max(60 * S, Math.min((film ? (film.set.top / film.sheet.height) * H : H) - 220 * S, ty));
+    tx = Math.max(140 * S, Math.min(W - 140 * S, tx)); ty = Math.max(60 * S, Math.min((film ? (film.set.top / film.sheet.height / film.set.zoom) * H : H) - 220 * S, ty));
     if (film) film.bow = performance.now(); // and above the closing lines
   }
   function print() {
@@ -523,21 +523,24 @@ export function startDance(root, visit = null) {
 
   // ── the video: the replay filmed as it plays, then the print ──────────────
   const type = filmType(), HOLD = 4500; // ms on the closing shot
-  /** The site's logo, taken from the menu, as a picture that can be drawn. */
-  async function logo() {
-    const svg = document.querySelector(".mark svg")?.cloneNode(true);
+  /** The site's logo, read from the menu as shapes, so it is sharp at any size. */
+  function logo() {
+    const svg = document.querySelector(".mark svg");
     if (!svg) return null;
-    const [, , w, h] = svg.getAttribute("viewBox").split(/[\s,]+/).map(Number), img = new Image();
-    svg.setAttribute("width", (w / h) * 400); svg.setAttribute("height", 400); svg.style.color = "#4a3426";
-    img.src = "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
-    return img.decode().then(() => img, () => null); // without it the line still stands
+    const [x, y, w, h] = svg.getAttribute("viewBox").split(/[\s,]+/).map(Number), n = (el, k) => Number(el.getAttribute(k));
+    const shapes = [...svg.querySelectorAll("path, circle")].map((el) => {
+      const d = new Path2D(el.getAttribute("d") ?? undefined);
+      if (el.tagName === "circle") d.arc(n(el, "cx"), n(el, "cy"), n(el, "r"), 0, 7);
+      return [d, n(el, "stroke-width")]; // no width: a filled shape
+    });
+    return { cx: x + w / 2, cy: y + h / 2, h, shapes };
   }
   function startFilm() {
     if (film || !rec.length) return;
     const awake = audio(); // while the click still counts
     film = { sheet: canvas(2, 2) }; root.classList.add("filming"); $("problem").textContent = ""; $("progress").value = 0; $("cancel").focus();
     const mine = film;
-    Promise.all([awake, logo(), document.fonts.load('italic 46px "Instrument Serif"'), letters]).then(([, mark]) => { if (film === mine && !stopped) { film.mark = mark; film.ready = true; if (!document.hidden) action(); } }).catch(() => { if (film === mine) wrap("This browser could not make the video. You can save the image instead."); });
+    Promise.all([awake, document.fonts.load('italic 46px "Instrument Serif"'), letters]).then(() => { if (film === mine && !stopped) { film.mark = logo(); film.ready = true; if (!document.hidden) action(); } }).catch(() => { if (film === mine) wrap("This browser could not make the video. You can save the image instead."); });
   }
   function action() {
     if (!film?.ready || document.hidden || stopped) return;
@@ -550,33 +553,46 @@ export function startDance(root, visit = null) {
     shoot(performance.now());
     try { film.reel = roll(film.sheet, film.tape.stream, type); } catch { wrap("This browser could not make the video. You can save the image instead."); }
   }
-  /** Where things go in the closing shot: the print, and below it the logo and three lines. */
+  /** Where things go: the dance above its logo, then the print above the logo and three lines (beside it, or below it on tall videos). */
   function closing(w, h) {
-    const s = $("sheet"), u = Math.min(w, h) * (h > w ? 1.1 : 1), edge = u * 0.03, rim = u * 0.011, block = u * 0.16;
+    const s = $("sheet"), u = Math.min(w, h), tall = h > w * 1.6, edge = u * 0.03, rim = u * 0.011, badge = u * (tall ? 0.23 : 0.19), block = tall ? badge + u * 0.23 : badge;
     const k = Math.min((w - edge * 2) / s.width, (h - block - edge * 3) / s.height), a = s.width * k, b = s.height * k, y = (h - b - block - edge) / 2;
-    return { u, rim, a, b, x: (w - a) / 2, y, top: y + b + edge, block };
+    return { u, tall, badge, rim, a, b, x: (w - a) / 2, y, top: y + b + edge, block, zoom: 1 - (u * 0.15) / h };
   }
-  function thanks(g, w, { u, top, block }) {
-    const r = block * 0.4, gap = u * 0.028, cy = top + block / 2, big = `${u * 0.05}px "Instrument Serif",Georgia,serif`, small = `500 ${u * 0.027}px Inter,system-ui,sans-serif`;
-    g.font = big; const left = (w - (r * 2 + gap + g.measureText("Thanks for visiting my website!").width)) / 2, x = left + r * 2 + gap;
-    seal(g, left + r, cy, r);
-    g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#4a3426"; g.fillText("Thanks for visiting my website!", x, cy - u * 0.043);
-    g.font = "italic " + big; g.fillText("Rebecca", x, cy + u * 0.009);
-    g.font = small; g.fillStyle = "#6b5a4b"; g.fillText("rebeccaceccatelli.github.io", x, cy + u * 0.056);
+  function thanks(g, w, { u, tall, badge, top }) {
+    const k = u * (tall ? 1.15 : 1), big = `${k * 0.055}px "Instrument Serif",Georgia,serif`, r = badge / 2, gap = u * 0.035, line = "Thanks for visiting my website!";
+    g.font = big;
+    const left = (w - (badge + gap + g.measureText(line).width)) / 2, x = tall ? w / 2 : left + badge + gap, y = tall ? top + badge + k * 0.05 : top + r - k * 0.049;
+    seal(g, tall ? w / 2 : left + r, top + r, r);
+    g.textAlign = tall ? "center" : "left"; g.textBaseline = "middle"; g.fillStyle = "#4a3426"; g.fillText(line, x, y);
+    g.font = "italic " + big; g.fillText("Rebecca", x, y + k * 0.057);
+    g.font = `500 ${k * 0.029}px Inter,system-ui,sans-serif`; g.fillStyle = "#6b5a4b"; g.fillText("rebeccaceccatelli.github.io", x, y + k * 0.108);
   }
+  /** The round badge of the menu: the monogram on cream, sand, sage and blush. */
   function seal(g, x, y, r) {
+    const tint = g.createLinearGradient(x - r, y - r * 0.58, x + r, y + r * 0.58);
+    ["#efe2c8", "#e2c9a4", "#d3d8c4", "#ead7ce"].forEach((q, i) => tint.addColorStop([0, 0.35, 0.7, 1][i], q));
+    g.fillStyle = tint; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = r * 0.05; g.strokeStyle = "#fffdf8"; g.stroke();
     if (!film.mark) return;
-    const mh = r * 1.5, mw = (mh * film.mark.width) / film.mark.height;
-    g.fillStyle = "#fffdf8"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.drawImage(film.mark, x - mw / 2, y - mh / 2, mw, mh);
+    const { cx, cy, h, shapes } = film.mark, k = (r * 1.52) / h;
+    g.save(); g.translate(x, y); g.scale(k, k); g.translate(-cx, -cy); g.fillStyle = g.strokeStyle = "#1d1915"; g.lineCap = g.lineJoin = "round";
+    for (const [d, width] of shapes) { if (width) { g.lineWidth = width; g.stroke(d); } else g.fill(d); }
+    g.restore();
   }
   function shoot(now) {
     const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, whole = rec[rec.length - 1][0] / rate + 700 + (dancer && !still ? MOVES.bow.lasts * 16.6 : 0);
-    const { u, rim, a, b, x, y, top } = film.set, since = film.bow || film.shown, lines = since ? Math.max(0, Math.min(1, (now - since - 300) / 900)) : 0;
+    const { u, rim, a, b, x, y, top, zoom } = film.set, since = film.bow || film.shown, lines = since ? Math.max(0, Math.min(1, (now - since - 300) / 900)) : 0;
     $("progress").value = Math.min(1, (film.shown ? whole + now - film.shown : now - rp) / (whole + HOLD));
     if (!film.shown) {
       g.globalAlpha = 1; g.fillStyle = "#f6f1e7"; g.fillRect(0, 0, w, h);
-      g.globalAlpha = 0.6 * (1 - lines); seal(g, w / 2, h - u * 0.05, u * 0.028); // a quiet logo, behind the dance
-      g.globalAlpha = 1; g.drawImage(P, 0, 0, w, h); g.drawImage(T, 0, 0, w, h);
+      const dw = w * zoom, dh = h * zoom, dx = (w - dw) / 2, soft = u * 0.03;
+      g.drawImage(P, dx, 0, dw, dh); g.drawImage(T, dx, 0, dw, dh);
+      // paint that leaves the stage fades out instead of being cut
+      for (const [x0, y0, x1, y1] of [[dx - 1, 0, dx + soft, 0], [dx + dw + 1, 0, dx + dw - soft, 0], [0, dh + 1, 0, dh - soft]]) {
+        const f = g.createLinearGradient(x0, y0, x1, y1); f.addColorStop(0, "#f6f1e7"); f.addColorStop(1, "rgba(246,241,231,0)"); g.fillStyle = f;
+        if (x0 !== x1) g.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), h); else g.fillRect(0, y1, w, y0 - y1);
+      }
+      g.globalAlpha = 1 - lines; seal(g, w / 2, h - u * 0.075, u * 0.06);
       const veil = g.createLinearGradient(0, top - u * 0.05, 0, top + u * 0.04); veil.addColorStop(0, "rgba(246,241,231,0)"); veil.addColorStop(1, "rgba(246,241,231,.94)");
       g.globalAlpha = lines; g.fillStyle = veil; g.fillRect(0, top - u * 0.05, w, h); // the ribbon steps back behind the words
     } else {
