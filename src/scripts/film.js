@@ -10,11 +10,12 @@ export function frameSize(w, h) {
   return [Math.round((w * k) / 2) * 2, Math.round((h * k) / 2) * 2];
 }
 
-/** Starts recording. cut() ends it and gives the file; drop() throws it away. */
-export function roll(canvas, sound, type) {
+/** Starts recording about so many seconds. cut() ends it and gives the file; drop() throws it away. */
+export function roll(canvas, sound, type, seconds) {
   const stream = canvas.captureStream(30);
   sound.getAudioTracks().forEach((t) => stream.addTrack(t));
-  const parts = [], r = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 160_000 });
+  const parts = [], r = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Math.round(Math.min(6_000_000, 150_000_000 / seconds)), // about 20 MB at most
+    audioBitsPerSecond: 160_000 });
   let failed = null;
   r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
   r.onerror = (e) => { failed = e.error ?? new Error("recording failed"); };

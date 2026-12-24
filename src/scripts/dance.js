@@ -162,8 +162,9 @@ export function startDance(root, visit = null) {
     }
     return ac.resume();
   }
+  let hush = false;
   function ring(n, v) {
-    if (!(on || film) || !ac) return;
+    if (hush || !(on || film) || !ac) return;
     const t = ac.currentTime, f = 440 * 2 ** ((n - 69) / 12), len = 1.1 + (90 - n) / 28;
     [[1, 1], [2, 0.42], [3, 0.16], [4.02, 0.08]].forEach(([m, a]) => {
       const o = ac.createOscillator(), g = ac.createGain();
@@ -344,7 +345,7 @@ export function startDance(root, visit = null) {
   }
 
   // ── modes: demo (she dances alone), live (you lead), replay, print ─────────
-  let mode = "demo", tx = W * 0.6, ty = H * 0.4, dancer = true, rp = 0, ri = 0, rate = 1, start = performance.now(), tick = 0;
+  let mode = "demo", tx = W * 0.6, ty = H * 0.4, dancer = true, rp = 0, ri = 0, start = performance.now(), tick = 0;
   const demo = (s) => ({ x: W * (0.5 + 0.33 * Math.sin(s * 0.62)), y: H * (0.42 + 0.2 * Math.sin(s * 1.24 + 0.5) + 0.05 * Math.sin(s * 2.7)) });
   function begin() { mode = "live"; wipe(); rec = []; notes = []; trail = []; best = null; t0 = performance.now(); acts = []; spare = 0; calm(); root.classList.add("busy"); }
   function lead(e) {
@@ -375,12 +376,13 @@ export function startDance(root, visit = null) {
     }
     if (mode === "demo") { const q = demo((now - start) / 1000); tx = q.x; ty = q.y; }
     if (mode === "replay") {
-      const e = (now - rp) * rate; let k = ri;
+      const e = now - rp; let k = ri;
       while (k < rec.length - 1 && rec[k][0] < e) k++;
       ri = k;
       if (fresh && nextJump < jumps.length && e >= jumps[nextJump]) { nextJump++; begins("cabriole", e); }
       at = e;
-      if (rec[k]) { tx = rec[k][1] * W; ty = rec[k][2] * H; }
+      const q = rec[k - 1] && rec[k][0] > e && rec[k][0] - rec[k - 1][0] > 100 ? rec[k - 1] : rec[k]; // in a rest she waits where she was
+      if (q) { tx = q[1] * W; ty = q[2] * H; }
       if (e > rec[rec.length - 1][0] + 700) return finish();
     }
     step(tx, ty); choose(at); overlay();
@@ -404,7 +406,7 @@ export function startDance(root, visit = null) {
   }
   let prev = performance.now(), acc = 0;
   function frame(now) {
-    acc += Math.min(60, now - prev); prev = now;
+    acc += Math.max(0, Math.min(500, now - prev)); prev = now;
     // With reduced motion the opening picture stays still; she moves only when led.
     if (still && mode === "demo") acc = 0;
     else { while (acc >= 16.6) { advance(now); acc -= 16.6; } draw(now); }
@@ -498,9 +500,18 @@ export function startDance(root, visit = null) {
     g.fillStyle = "#7a6a5b"; g.font = "27px Inter,system-ui,sans-serif"; g.fillText(facts, cx, h - 46);
     s.setAttribute("aria-label", title + ": " + facts);
   }
-  /** Dance the recording again from its start, in at most lasting ms. */
-  function replay(lasting) {
-    wipe(); ri = 0; nextAct = 0; tx = rec[0][1] * W; ty = rec[0][2] * H; calm(); rate = Math.max(1, rec[rec.length - 1][0] / lasting); rp = performance.now(); mode = "replay";
+  /** Dance the recording again at its own speed. Of a long one only the last minute: the paint from before is already there. */
+  const LONGEST = 60000, skipped = () => Math.max(0, rec[rec.length - 1][0] - LONGEST);
+  const lasting = () => rec[rec.length - 1][0] - skipped() + 700 + (dancer && !still ? (MOVES.bow.lasts + MOVES.wave.lasts) * 16.6 : 0);
+  function replay() {
+    const from = skipped();
+    wipe(); ri = 0; nextAct = 0; tx = rec[0][1] * W; ty = rec[0][2] * H; calm(); mode = "replay"; rp = lastN = 0;
+    if (from) {
+      hush = true;
+      for (let n = 0; n < from; n += 16.6) { advance(n); if (!frozen) { const a = dancer ? painting() : { x: tx, y: ty }; sing(a.x, a.y, n); } }
+      hush = false; M.length = 0;
+    }
+    prev = performance.now(); acc = 0; rp = prev - from; lastN += rp;
   }
   /** The end of a dance: a bow and a wave, then the print. A second press skips them. */
   let brief = false;
@@ -557,11 +568,11 @@ export function startDance(root, visit = null) {
     halt();
     const [w, h] = frameSize(W, H);
     film.sheet.width = w; film.sheet.height = h; film.shown = film.bow = 0; film.set = closing(w, h);
-    fine = w / W; size(); close(); replay(20000);
+    fine = w / W; size(); close(); replay(); film.whole = lasting();
     mouth.gain.value = on ? 1 : 0; // the video always has the notes; the room only if sound is on
     film.tape = ac.createMediaStreamDestination(); bus.connect(film.tape);
     shoot(performance.now());
-    try { film.reel = roll(film.sheet, film.tape.stream, type); } catch { wrap("This browser could not make the video. You can save the image instead."); }
+    try { film.reel = roll(film.sheet, film.tape.stream, type, (film.whole + HOLD) / 1000); } catch { wrap("This browser could not make the video. You can save the image instead."); }
   }
   /** Where things go: the dance above its logo, then the print above the logo and three lines (beside it, or below it on tall videos). */
   function closing(w, h) {
@@ -590,9 +601,11 @@ export function startDance(root, visit = null) {
     g.restore();
   }
   function shoot(now) {
-    const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, whole = rec[rec.length - 1][0] / rate + 700 + (dancer && !still ? (MOVES.bow.lasts + MOVES.wave.lasts) * 16.6 : 0);
+    const g = film.sheet.getContext("2d"), { width: w, height: h } = film.sheet, { whole } = film;
     const { u, rim, a, b, x, y, top, zoom } = film.set, since = film.bow || film.shown, lines = since ? Math.max(0, Math.min(1, (now - since - 300) / 900)) : 0;
-    $("progress").value = Math.min(1, (film.shown ? whole + now - film.shown : now - rp) / (whole + HOLD));
+    const done = film.shown ? whole + now - film.shown : now - rp - skipped(), left = Math.max(1, Math.ceil((whole + HOLD - done) / 1000));
+    $("progress").value = Math.min(1, done / (whole + HOLD));
+    if (left !== film.left) $("left").textContent = (film.left = left) + (left === 1 ? " second" : " seconds") + " left";
     if (!film.shown) {
       g.globalAlpha = 1; g.fillStyle = "#f6f1e7"; g.fillRect(0, 0, w, h);
       const dw = w * zoom, dh = h * zoom, dx = (w - dw) / 2, soft = u * 0.03;
@@ -639,7 +652,7 @@ export function startDance(root, visit = null) {
   });
   listen($("play"), "click", () => {
     if (!rec.length) return;
-    on = true; audio().catch(() => {}); label(); close(); replay(30000);
+    on = true; audio().catch(() => {}); label(); close(); replay();
   });
   listen($("save"), "click", save);
   listen($("again"), "click", () => {
